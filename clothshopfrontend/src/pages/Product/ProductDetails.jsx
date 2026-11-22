@@ -3,10 +3,8 @@ import WishlistButton from "../../components/common/WishlistButton";
 import { useState } from "react";
 import { Accordion, Anchor, Badge, Box, Breadcrumbs, Button, Container, Divider, Grid, Group, Image, NumberInput, Skeleton, Stack, Text, Title } from "@mantine/core";
 import { ArrowLeft, Check, ShoppingBag, Zap } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { useDispatch, useSelector } from "react-redux";
-import { toast } from "react-hot-toast";
-import { addToCart, createCartItem, setBuyNowItem } from "../../redux/cart/cartSlice";
+import { Link, useParams } from "react-router-dom";
+import { getSessionUserId } from "../../redux/api/baseQueryWithAuth";
 import { useGetProductByIdQuery, useGetProductsQuery } from "../../redux/auth/productApi";
 import ProductGrid from "../../components/common/ProductGrid";
 import ProductPreview from "../../components/common/ProductPreview";
@@ -58,10 +56,7 @@ const SimilarProducts = ({
 const ProductContent = ({
   product
 }) => {
-  const dispatch = useDispatch(),
-    navigate = useNavigate();
-  const cartItems = useSelector(state => state.cart.items);
-  const cartSaving = useSelector(state => state.cart.saving);
+  const signedIn = Boolean(getSessionUserId());
   const colors = productOptions(product.color),
     sizes = productOptions(product.size);
   const [chosenColor, setChosenColor] = useState(colors[0] || "");
@@ -75,22 +70,6 @@ const ProductContent = ({
   const size = sizes.includes(chosenSize) ? chosenSize : sizes[0] || "";
   const stockKnown = typeof product.stock === "number";
   const available = Number.isInteger(product.stock) && product.stock > 0;
-  const inCart = cartItems.filter(item => item.productId === product._id).reduce((sum, item) => sum + item.quantity, 0);
-  const remaining = available ? Math.max(0, product.stock - inCart) : 0;
-  const quantityValid = Number.isInteger(quantity) && quantity > 0 && quantity <= product.stock;
-  const validPrice = typeof product.price === "number" && Number.isFinite(product.price) && product.price >= 0;
-  const canBuy = !cartSaving && available && quantityValid && validPrice;
-  const purchase = async buyNow => {
-    const item = createCartItem(product, color, size, quantity);
-    if (!item) {
-      toast.error("Check the selected options and quantity.");
-      return;
-    }
-    if (buyNow) {
-      dispatch(setBuyNowItem(item));
-      navigate("/checkout?mode=buy-now");
-    } else if (await dispatch(addToCart(item))) toast.success("Added to your shopping bag");
-  };
   return <Grid gutter={{
     base: 32,
     md: 56
@@ -200,20 +179,20 @@ const ProductContent = ({
               fontSize: 16
             }
           }} />
-            <Stack gap="sm">
-              <Button color="dark" radius={0} size="lg" fullWidth leftSection={<ShoppingBag size={18} />} disabled={!canBuy || quantity > remaining} onClick={() => purchase(false)}>
-                Add to Cart
+            {signedIn ? (
+              <Stack gap="sm">
+                <Button color="dark" radius={0} size="lg" fullWidth leftSection={<ShoppingBag size={18} />}>
+                  Add to Cart
+                </Button>
+                <Button variant="outline" color="gray" radius={0} size="lg" fullWidth leftSection={<Zap size={18} />}>
+                  Buy Now
+                </Button>
+              </Stack>
+            ) : (
+              <Button component={Link} to="/login" state={{ productId: product._id }} color="dark" radius={0} size="lg" fullWidth>
+                Login
               </Button>
-              <Button variant="outline" color="gray" radius={0} size="lg" fullWidth leftSection={<Zap size={18} />} disabled={!canBuy} onClick={() => purchase(true)}>
-                Buy Now
-              </Button>
-            </Stack>
-            {available && remaining === 0 && <Text size="xs" c="dimmed" mt="sm">
-                All available units are already in your bag.{" "}
-                <Anchor component={Link} to="/cart" size="xs">
-                  View cart
-                </Anchor>
-              </Text>}
+            )}
             {!available && <Text size="xs" c="dimmed" mt="sm">
                 {stockKnown && product.stock <= 0 ? "This product is currently out of stock." : "Stock availability needs to be confirmed before purchasing."}
               </Text>}

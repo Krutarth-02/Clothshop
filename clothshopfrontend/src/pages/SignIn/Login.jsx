@@ -1,7 +1,7 @@
 import { storeSessionHints } from "../../redux/api/baseQueryWithAuth";
 import { AuthField, AuthSubmit, SocialSignIn } from "../../components/common/AuthControls";
 import { Divider, Text, Group, Stack, Anchor, Checkbox } from "@mantine/core";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useFormik } from "formik";
 import { toast } from "react-hot-toast";
 import { Lock, Mail } from "lucide-react";
@@ -13,14 +13,18 @@ import AuthLayout from "../../components/common/AuthLayout";
 const Login = () => {
   const [login, { isLoading }] = useLoginMutation();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const dispatch = useDispatch();
-  const finishLogin = async (res) => {
+  const finishLogin = (res) => {
     if (!res.data?._id) throw new Error("Login failed");
     storeSessionHints(res.data);
     dispatch(api.util.resetApiState());
-    await dispatch(api.util.upsertQueryData("getProfile", undefined, { data: res.data }));
+    void dispatch(api.util.upsertQueryData("getProfile", undefined, { data: res.data }));
     toast.success(res.message);
-    navigate("/home");
+    const productId = state?.productId;
+    navigate(typeof productId === "string" && /^[a-f\d]{24}$/i.test(productId)
+      ? `/product/${productId}`
+      : "/home", { replace: true });
   };
   const validate = (values) => {
     let errors = {};
@@ -48,7 +52,7 @@ const Login = () => {
     onSubmit: async (values, action) => {
       try {
         const res = await login(values).unwrap();
-        await finishLogin(res);
+        finishLogin(res);
         action.resetForm();
       } catch (error) {
         toast.error(error?.data?.message || error?.message || "Login failed");
@@ -112,7 +116,7 @@ const Login = () => {
       <Divider label="Or continue with" labelPosition="center" my={12} />
       <SocialSignIn busy={isLoading || formik.isSubmitting} onSignIn={async request => {
         const response = await login({ ...request, rememberMe: formik.values.rememberMe }).unwrap();
-        await finishLogin(response);
+        finishLogin(response);
       }} />
       <Text ta="center" size="sm" c="dimmed" mt={16}>
         New around here?{" "}

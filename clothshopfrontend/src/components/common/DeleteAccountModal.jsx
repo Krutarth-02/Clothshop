@@ -11,6 +11,7 @@ import {
 } from "@mantine/core";
 import { Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
+import { clearSessionHints } from "../../redux/api/baseQueryWithAuth";
 import { useDeleteAccountMutation } from "../../redux/auth/authApi";
 import AccountRecoveryModal from "./AccountRecoveryModal";
 
@@ -26,6 +27,7 @@ const DeleteAccountModal = ({ email, onClose }) => {
     setError("");
     try {
       await deleteAccount({ password, confirmation }).unwrap();
+      clearSessionHints();
       onClose();
       window.location.assign("/login");
       toast.success("Your account has been deleted");
@@ -62,8 +64,7 @@ const DeleteAccountModal = ({ email, onClose }) => {
     >
         <Stack gap="lg">
           <Alert color="red" title="This action is permanent">
-            Your account will be removed. You will be
-            signed out and your bag will be cleared on this device.
+            Your account will be removed and you will be signed out.
           </Alert>
           <Text size="sm" style={{ overflowWrap: "anywhere" }}>
             Account: <strong>{email}</strong>

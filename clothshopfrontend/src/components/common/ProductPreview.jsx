@@ -1,8 +1,9 @@
 import { formatPrice } from "../product/productOptions";
 import { useState } from "react";
-import { ActionIcon, Anchor, Badge, Box, Button, Group, Image, NumberInput, Stack, Text, Title } from "@mantine/core";
+import { ActionIcon, Anchor, Badge, Box, Button, Group, Image, NumberInput, Stack, Text, Title, Tooltip } from "@mantine/core";
 import { ChevronLeft, ChevronRight, Minus, Plus, ShoppingBag, Star, X, Zap } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { getSessionUserId } from "../../redux/api/baseQueryWithAuth";
 import { useGetProductByIdQuery } from "../../redux/auth/productApi";
 import { productColor, productImages, productOptions } from "../product/productOptions";
 import CommonModal from "./Modal";
@@ -18,7 +19,7 @@ const PreviewContent = ({
   error,
   onRetry
 }) => {
-  const navigate = useNavigate();
+  const signedIn = Boolean(getSessionUserId());
   const colours = productOptions(product.color),
     sizes = productOptions(product.size);
   const [chosenColour, setColour] = useState(colours[0] || "");
@@ -35,11 +36,8 @@ const PreviewContent = ({
   const available = Number.isInteger(product.stock) && product.stock > 0;
 
   const validPrice = typeof product.price === "number" && Number.isFinite(product.price) && product.price >= 0;
-  const canBuy = false;
-  const canAdd = false;
   const onSale = validPrice && Number.isFinite(product.originalPrice) && product.originalPrice > product.price;
   const hasRating = Number.isFinite(product.rating) && product.rating >= 0 && product.rating <= 5;
-  const purchase = () => {};
   return <Box>
     <Box pos="relative" style={{
       overflow: "hidden",
@@ -116,7 +114,6 @@ const PreviewContent = ({
           }}>{validPrice ? money(product.price) : "Price unavailable"}</Text>{onSale && <Text size="xs" c="dimmed" td="line-through">{money(product.originalPrice)}</Text>}</Group>
         <Badge variant="light" size="xs" color={verified && available ? "green" : verified ? "red" : "gray"}>{checking ? "Checking" : !verified ? "Unconfirmed" : available ? "In stock" : "Sold out"}</Badge>
       </Group>
-      {verified && available && quantity > remaining && <Text size="10px" c="dimmed">{remaining ? `You can add ${remaining} more to your bag.` : "The available quantity is already in your bag."} Buy Now uses a separate selection.</Text>}
       <Group gap={8} wrap="nowrap" align="stretch">
         <Group gap={0} wrap="nowrap" style={{
           flexShrink: 0,
@@ -136,14 +133,22 @@ const PreviewContent = ({
           }} />
           <ActionIcon variant="transparent" color="gray" size={27} disabled={!verified || !available || quantity >= product.stock} aria-label="Increase quantity" onClick={() => setQuantity(Math.min(product.stock, (Number(quantity) || 1) + 1))}><Plus size={13} /></ActionIcon>
         </Group>
-        <Button color={accent} autoContrast radius="md" size="sm" h={40} px={10} leftSection={<ShoppingBag size={15} />} disabled={!canAdd} loading={checking} onClick={() => purchase(false)} style={{
-          flex: 1
-        }}>Add to Cart</Button>
+        {signedIn ? (
+          <Button color={accent} autoContrast radius="md" size="sm" h={40} px={10} leftSection={<ShoppingBag size={15} />} style={{ flex: 1 }}>
+            Add to Cart
+          </Button>
+        ) : (
+          <Tooltip label="Log in to see purchase and wishlist options" withArrow events={{ hover: true, focus: true, touch: false }}>
+            <Button component={Link} to="/login" state={{ productId: product._id }} onClick={onClose}
+              color={accent} autoContrast radius="md" size="sm" h={40} style={{ flex: 1 }}>
+              Login
+            </Button>
+          </Tooltip>
+        )}
       </Group>
       <Group justify="space-between" gap={8}>
         <Anchor component={Link} to={`/product/${product._id}`} onClick={onClose} size="11px" c="dimmed">Product details</Anchor>
-        <Button variant="subtle" color={accent} size="compact-xs" leftSection={<Zap size={12} />} disabled={!canBuy} onClick={() => purchase(true)}>Buy Now</Button>
-        
+        {signedIn && <Button variant="subtle" color={accent} size="compact-xs" leftSection={<Zap size={12} />}>Buy Now</Button>}
       </Group>
     </Stack>
   </Box>;

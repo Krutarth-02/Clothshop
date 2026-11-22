@@ -1,13 +1,14 @@
-import { getSessionUserId } from "../../redux/api/baseQueryWithAuth";
+import { clearSessionHints, getSessionUserId } from "../../redux/api/baseQueryWithAuth";
 import ActionMenu, { ActionMenuItems } from "../common/ActionMenu";
 import CommonDrawer from "../common/CommonDrawer";
 import UserAvatar from "../common/UserAvatar";
 import { useState } from "react";
 import { useSelector } from "react-redux";
-import { useGetProfileQuery } from "../../redux/auth/authApi";
+import { useGetProfileQuery, useLogoutMutation } from "../../redux/auth/authApi";
 import { notificationApi } from "../../redux/notifications/notificationApi";
 import { useMediaQuery } from "@mantine/hooks";
 import { Link, useLocation } from "react-router-dom";
+import toast from "react-hot-toast";
 import {
   ActionIcon,
   Anchor,
@@ -71,14 +72,6 @@ const shopLinks = [
 ];
 const accountLinks = [
   {
-    label: "Sign in",
-    to: "/login",
-  },
-  {
-    label: "Create account",
-    to: "/register",
-  },
-  {
     label: "Forgot password",
     to: "/forgot-password",
   },
@@ -94,6 +87,17 @@ const accountLinks = [
 
 const selectNotifications = notificationApi.endpoints.getNotifications.select();
 
+const GuestAccountButtons = ({ onNavigate }) => (
+  <Group gap={6} wrap="nowrap">
+    <Button component={Link} to="/login" onClick={onNavigate} size="compact-sm" variant="default" h={36}>
+      Login
+    </Button>
+    <Button component={Link} to="/register" onClick={onNavigate} size="compact-sm" color="dark" h={36}>
+      Sign Up
+    </Button>
+  </Group>
+);
+
 const Navbar = ({ colorScheme, toggleColorScheme }) => {
   const cartCount = 0;
   const wishlistCount = 0;
@@ -105,8 +109,19 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
     refetch: retryProfile,
   } = useGetProfileQuery(undefined, { skip: !signedIn });
   const user = signedIn && !profileError ? profile?.data : null;
-  const signOut = () => window.location.assign("/login");
-  const signingOut = false;
+  const [logout, { isLoading: signingOut }] = useLogoutMutation();
+  const signOut = async () => {
+    try {
+      await logout().unwrap();
+    } catch (error) {
+      if (error?.status !== 401) {
+        toast.error(error?.data?.message || "Unable to sign out. Please try again.");
+        return;
+      }
+    }
+    clearSessionHints();
+    window.location.assign("/login");
+  };
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -226,58 +241,62 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
             style={{ minWidth: 0, justifySelf: "end" }}
           >
             <ProductSearch key={pathname} iconSize={actionSize} onOpen={() => { setMenuOpen(false); setNotificationsOpen(false); }} />
-            <Indicator
-              disabled={!unreadCount}
-              size={8}
-              color="green"
-              offset={7}
-            >
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size={actionSize}
-                aria-label={
-                  unreadCount
-                    ? `Notifications, ${unreadCount} unread`
-                    : "Notifications"
-                }
-                aria-haspopup="dialog"
-                aria-expanded={notificationsOpen}
-                onClick={() => {
-                  setMenuOpen(false);
-                  setNotificationsOpen(true);
-                }}
-              >
-                <Bell size={20} />
-              </ActionIcon>
-            </Indicator>
-            <Indicator
-              label={wishlistCount > 99 ? "99+" : wishlistCount}
-              disabled={!wishlistCount} size={18} color="red" offset={5}
-            >
-              <ActionIcon component={Link} to="/wishlist" variant="subtle" color="gray" size={actionSize}
-                aria-label={`Wishlist, ${wishlistCount} saved products`}>
-                <Heart size={20} fill={wishlistCount ? "var(--mantine-color-red-6)" : "none"} color={wishlistCount ? "var(--mantine-color-red-6)" : "currentColor"} />
-              </ActionIcon>
-            </Indicator>
-            <Indicator
-              label={cartCount > 99 ? "99+" : cartCount}
-              disabled={!cartCount}
-              size={18}
-              color="dark"
-              offset={5}
-            >
-              <ActionIcon
-                component={Link}
-                to="/cart"
-                variant="subtle"
-                color="gray"
-                size={actionSize}
-                aria-label={`Shopping cart, ${cartCount} items`}
-              >
-                <ShoppingBag size={20} />
-              </ActionIcon>
-            </Indicator>
+            {signedIn && (
+              <>
+                <Indicator
+                  disabled={!unreadCount}
+                  size={8}
+                  color="green"
+                  offset={7}
+                >
+                  <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    size={actionSize}
+                    aria-label={
+                      unreadCount
+                        ? `Notifications, ${unreadCount} unread`
+                        : "Notifications"
+                    }
+                    aria-haspopup="dialog"
+                    aria-expanded={notificationsOpen}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setNotificationsOpen(true);
+                    }}
+                  >
+                    <Bell size={20} />
+                  </ActionIcon>
+                </Indicator>
+                <Indicator
+                  label={wishlistCount > 99 ? "99+" : wishlistCount}
+                  disabled={!wishlistCount} size={18} color="red" offset={5}
+                >
+                  <ActionIcon component={Link} to="/wishlist" variant="subtle" color="gray" size={actionSize}
+                    aria-label={`Wishlist, ${wishlistCount} saved products`}>
+                    <Heart size={20} fill={wishlistCount ? "var(--mantine-color-red-6)" : "none"} color={wishlistCount ? "var(--mantine-color-red-6)" : "currentColor"} />
+                  </ActionIcon>
+                </Indicator>
+                <Indicator
+                  label={cartCount > 99 ? "99+" : cartCount}
+                  disabled={!cartCount}
+                  size={18}
+                  color="dark"
+                  offset={5}
+                >
+                  <ActionIcon
+                    component={Link}
+                    to="/cart"
+                    variant="subtle"
+                    color="gray"
+                    size={actionSize}
+                    aria-label={`Shopping cart, ${cartCount} items`}
+                  >
+                    <ShoppingBag size={20} />
+                  </ActionIcon>
+                </Indicator>
+              </>
+            )}
             <ActionIcon
               visibleFrom="xs"
               variant="subtle"
@@ -292,10 +311,10 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
                 <Moon size={19} />
               )}
             </ActionIcon>
-            <Box visibleFrom="xl">
+            {signedIn ? <Box visibleFrom="xl">
               <ActionMenu width={230} radius="md" offset={8}
                 items={[...accountItems, ...accountActions]} disabled={signingOut} onAction={() => setMenuOpen(false)}
-                label={user ? user.fullName : signedIn ? "Checking your account" : "Your HIFASHOPNHUB"}
+                label={user ? user.fullName : "Your account"}
                 target={<Button
                     variant="default"
                     color="gray"
@@ -320,7 +339,7 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
                   >
                     {user ? "My account" : "Account"}
                   </Button>} />
-            </Box>
+            </Box> : <GuestAccountButtons />}
             <Burger
               opened={menuOpen}
               onClick={() => setMenuOpen((open) => !open)}
@@ -446,6 +465,7 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
               Checking your account...
             </Text>
           )}
+          {!signedIn && <GuestAccountButtons onNavigate={() => setMenuOpen(false)} />}
           <Stack gap={4}>
             <ActionMenuItems
               items={accountItems}

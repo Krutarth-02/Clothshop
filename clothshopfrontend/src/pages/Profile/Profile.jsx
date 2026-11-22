@@ -22,8 +22,10 @@ import {
 import { Link, useSearchParams } from "react-router-dom";
 import { Package, Save, Trash2, UserRound } from "lucide-react";
 import toast from "react-hot-toast";
+import { clearSessionHints } from "../../redux/api/baseQueryWithAuth";
 import {
   useGetProfileQuery,
+  useLogoutMutation,
   useUpdateProfileMutation,
 } from "../../redux/auth/authApi";
 import DeleteAccountModal from "../../components/common/DeleteAccountModal";
@@ -43,8 +45,19 @@ const ProfileContent = ({ user }) => {
   const [updateProfile, { isLoading }] = useUpdateProfileMutation();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [error, setError] = useState("");
-  const signOut = () => window.location.assign("/login");
-  const signingOut = false;
+  const [logout, { isLoading: signingOut }] = useLogoutMutation();
+  const signOut = async () => {
+    try {
+      await logout().unwrap();
+    } catch (error) {
+      if (error?.status !== 401) {
+        toast.error(error?.data?.message || "Unable to sign out. Please try again.");
+        return;
+      }
+    }
+    clearSessionHints();
+    window.location.assign("/login");
+  };
   const form = useFormik({
     initialValues: {
       fullName: user.fullName || "",
