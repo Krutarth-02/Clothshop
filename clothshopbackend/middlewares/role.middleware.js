@@ -9,4 +9,4 @@ const authorizeRoles = (...roles) => {
     next();
   };
 };
-module.exports = { authorizeRoles };
+module.exports = authorizeRoles;

@@ -3,7 +3,7 @@ const Product = require("../models/Product");
 const Workspace = require("../models/Workspace");
 const { createNotification } = require("../services/notificationService");
 
-export const startNotificationCron = () => {
+const startNotificationCron = () => {
   // Every day at 9 AM (India time)
   cron.schedule(
     "0 9 * * *",
@@ -50,3 +50,5 @@ export const startNotificationCron = () => {
     },
   );
 };
+
+module.exports = startNotificationCron;

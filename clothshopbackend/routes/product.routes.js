@@ -2,18 +2,24 @@ const express = require("express");
 const router = express.Router();
 const authMiddleware = require("../middlewares/auth.middleware");
 const checkWorkspaceAccess = require("../middlewares/workspace.middleware");
-const { authorizeRoles } = require("../middlewares/role.middleware");
+const  authorizeRoles  = require("../middlewares/role.middleware");
+const {
+  createProduct,
+  getWorkspaceProducts,
+  updateProduct,
+  deleteProduct,
+} = require("../controllers/product.controller");
 // Create product
-router
-  .post(
-    "/workspace/:workspaceId",
-    authMiddleware,
-    authorizeRoles("admin", "superadmin"),
-    checkWorkspaceAccess,
-    createProduct,
-  )
+router.post(
+  "/workspace/:workspaceId",
+  authMiddleware,
+  authorizeRoles("admin", "superadmin"),
+  checkWorkspaceAccess,
+  createProduct,
+);
 
-  // Get workspace products
+// Get workspace products
+router
   .get(
     "/workspace/:workspaceId",
     authMiddleware,

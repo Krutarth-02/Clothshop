@@ -9,10 +9,10 @@ const {
   getWorkspaceReviews,
   getAllReviews,
   updateReviewStatus,
-} = require("../controllers/reviewController");
+} = require("../controllers/review.controller");
 
-const authMiddleware = require("../middleware/authMiddleware");
-const authorizeRoles = require("../middleware/roleMiddleware");
+const authMiddleware = require("../middlewares/auth.middleware");
+const authorizeRoles = require("../middlewares/role.middleware");
 
 // Public product reviews
 router.get("/product/:productId", getProductReviews);

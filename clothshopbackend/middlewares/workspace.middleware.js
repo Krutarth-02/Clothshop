@@ -1,4 +1,4 @@
-import Workspace from "../models/Workspace";
+const Workspace = require("../models/Workspace");
 
 const checkWorkspaceAccess = async (req, res, next) => {
   try {

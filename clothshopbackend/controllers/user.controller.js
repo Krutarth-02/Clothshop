@@ -731,3 +731,5 @@ module.exports = {
   updateUserRole,
   updateUserStatus,
 };
+module.exports.updateProfilePicture = exports.updateProfilePicture;
+module.exports.removeProfilePicture = exports.removeProfilePicture;

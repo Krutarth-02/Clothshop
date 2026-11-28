@@ -1,4 +1,3 @@
-authMiddleware;
 const express = require("express");
 const router = express.Router();
 
@@ -8,12 +7,12 @@ const {
   getWorkspacePayments,
   getAllPayments,
   getPaymentStats,
-} = require("../controllers/paymentController");
+} = require("../controllers/payment.controller");
 
-const { protect } = require("../middleware/authMiddleware");
-const authorizeRoles = require("../middleware/roleMiddleware");
+const authMiddleware = require("../middlewares/auth.middleware");
+const authorizeRoles = require("../middlewares/role.middleware");
 
-router.use(protect);
+router.use(authMiddleware);
 
 // Customer
 router.get("/my-payments", authorizeRoles("user"), getMyPayments);

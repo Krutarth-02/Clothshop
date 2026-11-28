@@ -9,10 +9,10 @@ const {
   getAllOrders,
   updateOrderStatus,
   cancelMyOrder,
-} = require("../controllers/orderController");
+} = require("../controllers/order.controller");
 
-const authMiddleware = require("../middleware/authMiddleware");
-const authorizeRoles = require("../middleware/roleMiddleware");
+const authMiddleware = require("../middlewares/auth.middleware");
+const authorizeRoles = require("../middlewares/role.middleware");
 
 router.use(authMiddleware);
 

@@ -19,7 +19,7 @@ const {
 const authMiddleware = require("../middlewares/auth.middleware");
 const { apiLimiter } = require("../middlewares/rateLimiter.middleware");
 const authorizeRoles = require("../middlewares/role.middleware");
-const upload = require("../middleware/uploadMiddleware");
+const upload = require("../middlewares/upload.middleware");
 // Get user profile
 router
   .get("/profile", authMiddleware, getUserProfile)
