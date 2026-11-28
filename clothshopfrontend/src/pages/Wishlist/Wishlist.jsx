@@ -35,7 +35,7 @@ const Wishlist = () => {
       <Button component={Link} to="/login" color="dark">Sign in</Button>
     </Stack></Paper> : isLoading ? <LoadingState label="Loading your wishlist" /> : isError ?
       <ErrorAlert title="Wishlist could not load" onRetry={refetch} /> : products.length ?
-        (layout === "grid" ? <SimpleGrid cols={{ base: 2, xs: 2, sm: 3, lg: 4 }} spacing={{ base: "sm", md: "md" }}>{products.filter(Boolean).map((product) =>
+        (layout === "grid" ? <SimpleGrid cols={{ base: 2, xs: 2, md: 3, lg: 3, xl: 4 }} spacing={{ base: "sm", md: "md" }} verticalSpacing={{ base: 14, md: 20 }}>{products.filter(Boolean).map((product) =>
           <ProductCard key={product._id} product={product} withBorder layout={layout}><Button fullWidth variant="subtle" color="red" leftSection={<Trash2 size={15} />} onClick={() => void removeProduct(product._id)}>Remove</Button></ProductCard>)}</SimpleGrid> : <Stack gap="md">{products.filter(Boolean).map((product) =>
           <ProductCard key={product._id} product={product} withBorder layout={layout}><Button variant="subtle" color="red" leftSection={<Trash2 size={15} />} onClick={() => void removeProduct(product._id)}>Remove</Button></ProductCard>)}</Stack>) : <Paper withBorder radius="md" p={{ base: 28, md: 56 }}>
       <Stack align="center" ta="center" gap="lg">

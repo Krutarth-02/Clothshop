@@ -3,7 +3,8 @@ import { createElement } from "react";
 import { useFormik } from "formik";
 import { Badge, Button, Group, Modal, NumberInput, Pagination, Paper, Select, SimpleGrid, Stack, Table, Text, TextInput, Textarea, Title } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { CircleDollarSign, Package, Plus, Star, Users, Warehouse } from "lucide-react";
+import { CircleDollarSign, Package, Plus, Star, Tags, Users, Warehouse } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import ErrorAlert from "../../components/common/ErrorAlert";
 import LoadingState from "../../components/common/Loader";
@@ -24,12 +25,17 @@ const orderStatuses = ["confirmed", "processing", "shipped", "delivered", "cance
 const emptyProducts = [];
 const emptyRows = [];
 
-export default function AdminSection({ section, workspace, workspaces = [], onWorkspaceChange }) {
+export default function AdminSection({ section, workspace }) {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [productPage, setProductPage] = useState(1);
   const [orderPage, setOrderPage] = useState(1);
-  const productsQuery = useGetWorkspaceProductsQuery({ workspaceId: workspace?._id, page: productPage, limit: 50, search }, { skip: !workspace?._id || !["products", "inventory"].includes(section) });
-  const ordersQuery = useGetWorkspaceOrdersQuery({ workspaceId: workspace?._id, page: orderPage, limit: 100 }, { skip: !workspace?._id || !["orders", "customers"].includes(section) });
+  const [orderStatus, setOrderStatus] = useState("");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const productsQuery = useGetWorkspaceProductsQuery({ workspaceId: workspace?._id, page: productPage, limit: 50, search }, { skip: !workspace?._id || !["products", "inventory", "categories"].includes(section) });
+  const ordersQuery = useGetWorkspaceOrdersQuery({ workspaceId: workspace?._id, page: orderPage, limit: 20, ...(section === "orders" && orderStatus ? { status: orderStatus } : {}) }, { skip: !workspace?._id || !["orders", "customers"].includes(section) });
   const reviewsQuery = useGetWorkspaceReviewsQuery(workspace?._id, { skip: !workspace?._id || section !== "reviews" });
   const paymentsQuery = useGetWorkspacePaymentsQuery(workspace?._id, { skip: !workspace?._id || section !== "payments" });
   const statsQuery = useGetPaymentStatsQuery(undefined, { skip: section !== "payments" });
@@ -41,7 +47,23 @@ export default function AdminSection({ section, workspace, workspaces = [], onWo
   const [editing, setEditing] = useState(null);
 
   const products = productsQuery.currentData?.products || emptyProducts;
+  const categoryFilter = searchParams.get("category") || "";
+  const visibleProducts = categoryFilter ? products.filter((product) => String(product.category || "").trim().toLowerCase() === categoryFilter.toLowerCase()) : products;
+  const categories = useMemo(() => {
+    const grouped = new Map();
+    products.forEach((product) => {
+      const name = String(product.category || "").trim();
+      if (!name) return;
+      const key = name.toLocaleLowerCase();
+      const current = grouped.get(key) || { name, productCount: 0, stock: 0 };
+      current.productCount += 1;
+      current.stock += Number(product.stock) || 0;
+      grouped.set(key, current);
+    });
+    return [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [products]);
   const orders = ordersQuery.currentData?.data || emptyRows;
+  const visibleOrders = orders.filter((order) => `${order.orderNumber} ${order.user?.fullName || order.shippingAddress?.fullName || ""} ${order.user?.email || ""}`.toLowerCase().includes(orderSearch.trim().toLowerCase()));
   const reviews = reviewsQuery.currentData?.data || emptyRows;
   const payments = paymentsQuery.currentData?.data || emptyRows;
   const paymentStats = statsQuery.currentData?.data || emptyRows;
@@ -100,19 +122,20 @@ export default function AdminSection({ section, workspace, workspaces = [], onWo
     catch (error) { toast.error(error?.data?.message || "Unable to update this order."); }
   };
 
-  const titleMap = { products: "Products", inventory: "Inventory", orders: "Orders", customers: "Customers", reviews: "Reviews", payments: "Payments" };
-  const captionMap = { products: "Add and manage the products in your workspace.", inventory: "Monitor and update stock levels for your products.", orders: "Review customer orders and update fulfillment status.", customers: "Customer details are summarized from orders in this workspace.", reviews: "Read customer feedback for products in this workspace.", payments: "Payment activity and collection summary for your workspace." };
+  const titleMap = { products: "Products", categories: "Categories", inventory: "Inventory", orders: "Orders", customers: "Customers", reviews: "Reviews", payments: "Payments" };
+  const captionMap = { products: "Add and manage the products in your workspace.", categories: "Browse the product categories used in your workspace.", inventory: "Monitor and update stock levels for your products.", orders: "Review customer orders and update fulfillment status.", customers: "Customer details are summarized from orders in this workspace.", reviews: "Read customer feedback for products in this workspace.", payments: "Payment activity and collection summary for your workspace." };
   if (!workspace) return <Paper withBorder p="xl"><Stack align="center"><Package size={28} /><Title order={3}>Create a workspace to continue</Title><Text c="dimmed">Admin tools are scoped to a workspace. Create one from the dashboard first.</Text></Stack></Paper>;
 
-  const sectionQuery = { products: productsQuery, inventory: productsQuery, orders: ordersQuery, customers: ordersQuery, reviews: reviewsQuery, payments: paymentsQuery }[section];
+  const sectionQuery = { products: productsQuery, categories: productsQuery, inventory: productsQuery, orders: ordersQuery, customers: ordersQuery, reviews: reviewsQuery, payments: paymentsQuery }[section];
   return <Stack gap="lg">
     <Group justify="space-between" align="flex-end" wrap="wrap"><div><Text className="admin-eyebrow">{workspace.name} · WORKSPACE</Text><Title order={1} className="admin-heading">{titleMap[section] || "Dashboard"}</Title><Text size="sm" c="dimmed">{captionMap[section]}</Text></div>
-      <Group>{workspaces.length > 1 && <Select aria-label="Select workspace" data={workspaces.map((item) => ({ value: item._id, label: item.name }))} value={workspace._id} onChange={onWorkspaceChange} w={190} />}{(["products", "inventory"].includes(section)) && <><TextInput placeholder="Search products" value={search} onChange={(event) => { setSearch(event?.currentTarget?.value || ""); setProductPage(1); }} leftSection={<Package size={15} />} /><Button color="dark" leftSection={<Plus size={16} />} onClick={openCreate}>Add product</Button></>}</Group>
+      <Group>{section === "orders" && <><TextInput placeholder="Search orders or customers" value={orderSearch} onChange={(event) => setOrderSearch(event.currentTarget.value)} leftSection={<Package size={15} />} /><Select aria-label="Filter orders by status" placeholder="All statuses" clearable data={orderStatuses.map((status) => ({ value: status, label: status }))} value={orderStatus || null} onChange={(value) => { setOrderStatus(value || ""); setOrderPage(1); }} w={155} /></>}{(["products", "inventory"].includes(section)) && <><TextInput placeholder="Search products" value={search} onChange={(event) => { setSearch(event?.currentTarget?.value || ""); setProductPage(1); }} leftSection={<Package size={15} />} /><Button color="dark" leftSection={<Plus size={16} />} onClick={openCreate}>Add product</Button></>}</Group>
     </Group>
     {sectionQuery?.isLoading ? <LoadingState label={`Loading ${titleMap[section].toLowerCase()}`} /> : sectionQuery?.isError ? <ErrorAlert title={`${titleMap[section]} could not load`} onRetry={sectionQuery.refetch} /> : <>
-      {section === "products" && <><ProductsTable products={products} onEdit={openEdit} onRemove={removeProduct} />{(productsQuery.currentData?.totalPages || 1) > 1 && <Group justify="space-between"><Text size="xs" c="dimmed">Page {productPage} of {productsQuery.currentData.totalPages} · {productsQuery.currentData.totalProducts} products</Text><Pagination value={productPage} onChange={setProductPage} total={productsQuery.currentData.totalPages} size="sm" /></Group>}</>}
+      {section === "products" && <>{categoryFilter && <Group justify="space-between"><Text size="sm" c="dimmed">Category: {categoryFilter}</Text><Button size="xs" variant="subtle" onClick={() => navigate("/admin/products")}>Clear category</Button></Group>}<ProductsTable products={visibleProducts} onEdit={openEdit} onRemove={removeProduct} />{(productsQuery.currentData?.totalPages || 1) > 1 && <Group justify="space-between"><Text size="xs" c="dimmed">Page {productPage} of {productsQuery.currentData.totalPages} · {productsQuery.currentData.totalProducts} products</Text><Pagination value={productPage} onChange={setProductPage} total={productsQuery.currentData.totalPages} size="sm" /></Group>}</>}
+      {section === "categories" && <CategoriesPanel categories={categories} onSelect={(name) => navigate(`/admin/products?category=${encodeURIComponent(name)}`)} />}
       {section === "inventory" && <><InventoryTable products={products} onUpdate={(product, stock) => updateProduct({ workspaceId: workspace._id, productId: product._id, stock }).unwrap().then(() => toast.success("Stock updated.")).catch((error) => toast.error(error?.data?.message || "Unable to update stock."))} busy={updateState.isLoading} />{(productsQuery.currentData?.totalPages || 1) > 1 && <Group justify="space-between"><Text size="xs" c="dimmed">Page {productPage} of {productsQuery.currentData.totalPages} · {productsQuery.currentData.totalProducts} products</Text><Pagination value={productPage} onChange={setProductPage} total={productsQuery.currentData.totalPages} size="sm" /></Group>}</>}
-      {section === "orders" && <><OrdersTable orders={orders} onStatus={changeOrder} busy={orderState.isLoading} />{(ordersQuery.currentData?.pagination?.totalPages || 1) > 1 && <Group justify="space-between"><Text size="xs" c="dimmed">Page {orderPage} of {ordersQuery.currentData.pagination.totalPages} · {ordersQuery.currentData.pagination.total} orders</Text><Pagination value={orderPage} onChange={setOrderPage} total={ordersQuery.currentData.pagination.totalPages} size="sm" /></Group>}</>}
+      {section === "orders" && <><OrdersTable orders={visibleOrders} onStatus={changeOrder} onView={setSelectedOrder} busy={orderState.isLoading} />{(ordersQuery.currentData?.pagination?.totalPages || 1) > 1 && <Group justify="space-between"><Text size="xs" c="dimmed">Page {orderPage} of {ordersQuery.currentData.pagination.totalPages} · {ordersQuery.currentData.pagination.total} orders</Text><Pagination value={orderPage} onChange={setOrderPage} total={ordersQuery.currentData.pagination.totalPages} size="sm" /></Group>}</>}
       {section === "customers" && <><CustomersTable customers={customers} />{(ordersQuery.currentData?.pagination?.totalPages || 1) > 1 && <Group justify="space-between"><Text size="xs" c="dimmed">Page {orderPage} of {ordersQuery.currentData.pagination.totalPages} · customers from orders</Text><Pagination value={orderPage} onChange={setOrderPage} total={ordersQuery.currentData.pagination.totalPages} size="sm" /></Group>}</>}
       {section === "reviews" && <ReviewsTable reviews={reviews} />}
       {section === "payments" && <PaymentsPanel payments={payments} stats={paymentStats} statsLoading={statsQuery.isLoading} />}
@@ -126,6 +149,25 @@ export default function AdminSection({ section, workspace, workspaces = [], onWo
       {formik.status && <ErrorAlert message={formik.status} />}
       <Button type="submit" color="dark" loading={createState.isLoading || updateState.isLoading || formik.isSubmitting}>{editing ? "Save changes" : "Create product"}</Button>
     </Stack></form></Modal>
+    <Modal opened={Boolean(selectedOrder)} onClose={() => setSelectedOrder(null)} title={selectedOrder ? `Order ${selectedOrder.orderNumber}` : "Order details"} centered size="lg" radius="lg">
+      {selectedOrder && <Stack gap="md"><Group justify="space-between"><Text c="dimmed" size="sm">{formatDate(selectedOrder.createdAt)}</Text><Badge color={selectedOrder.orderStatus === "cancelled" ? "red" : selectedOrder.orderStatus === "delivered" ? "teal" : "violet"}>{selectedOrder.orderStatus}</Badge></Group><Paper withBorder p="sm" radius="md"><Text fw={600}>{selectedOrder.shippingAddress?.fullName}</Text><Text size="sm" c="dimmed">{selectedOrder.shippingAddress?.phone}</Text><Text size="sm" mt="xs">{selectedOrder.shippingAddress?.addressLine}, {selectedOrder.shippingAddress?.city}, {selectedOrder.shippingAddress?.state} {selectedOrder.shippingAddress?.pincode}</Text></Paper><Table><Table.Thead><Table.Tr><Table.Th>Product</Table.Th><Table.Th>Qty</Table.Th><Table.Th>Price</Table.Th></Table.Tr></Table.Thead><Table.Tbody>{(selectedOrder.items || []).map((item, index) => <Table.Tr key={`${item.product}-${index}`}><Table.Td><Text size="sm">{item.productName}</Text>{(item.color || item.size) && <Text size="xs" c="dimmed">{[item.color, item.size].filter(Boolean).join(" · ")}</Text>}</Table.Td><Table.Td>{item.quantity}</Table.Td><Table.Td>{formatPrice(item.subtotal)}</Table.Td></Table.Tr>)}</Table.Tbody></Table><Group justify="space-between"><Text>Payment: {selectedOrder.paymentMethod} · {selectedOrder.paymentStatus}</Text><Text fw={700}>{formatPrice(selectedOrder.totalAmount)}</Text></Group></Stack>}
+    </Modal>
+  </Stack>;
+}
+
+function CategoriesPanel({ categories, onSelect }) {
+  if (!categories.length) return <EmptyPanel title="No categories yet" detail="Add a product and enter its category to see it here." icon={Tags} />;
+  return <Stack gap="md">
+    <Text size="sm" c="dimmed">Categories are taken from the category field on your active products.</Text>
+    <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+      {categories.map((category) => <Paper key={category.name.toLocaleLowerCase()} withBorder radius="md" p="md">
+        <Group justify="space-between" align="flex-start" mb="md">
+          <Group gap="sm" wrap="nowrap"><Tags size={19} color="var(--mantine-color-violet-6)" /><Text fw={600} lineClamp={1}>{category.name}</Text></Group>
+          <Badge variant="light" color="violet">{category.productCount} {category.productCount === 1 ? "product" : "products"}</Badge>
+        </Group>
+        <Group justify="space-between" align="center"><Text size="sm" c="dimmed">{category.stock.toLocaleString()} units in stock</Text><Button size="xs" variant="light" color="violet" onClick={() => onSelect(category.name)}>View products</Button></Group>
+      </Paper>)}
+    </SimpleGrid>
   </Stack>;
 }
 
@@ -144,9 +186,9 @@ function InventoryRow({ product, onUpdate, busy }) {
   return <Table.Tr><Table.Td><Text size="sm" fw={600}>{product.name}</Text></Table.Td><Table.Td>{categoryName(product)}</Table.Td><Table.Td><NumberInput aria-label={`${product.name} stock`} min={0} allowDecimal={false} w={120} value={formik.values.stock} onChange={(value) => formik.setFieldValue("stock", value)} error={formik.touched.stock && formik.errors.stock} /></Table.Td><Table.Td><Button size="xs" variant="light" color="dark" loading={busy || formik.isSubmitting} disabled={Number(formik.values.stock) === (Number(product.stock) || 0)} onClick={() => formik.submitForm()}>Save stock</Button></Table.Td></Table.Tr>;
 }
 
-function OrdersTable({ orders, onStatus, busy }) {
+function OrdersTable({ orders, onStatus, onView, busy }) {
   if (!orders.length) return <EmptyPanel title="No orders yet" detail="Orders placed for this workspace will appear here." />;
-  return <Paper withBorder radius="md" p="md"><Table.ScrollContainer minWidth={820}><Table><Table.Thead><Table.Tr><Table.Th>Order</Table.Th><Table.Th>Customer</Table.Th><Table.Th>Placed</Table.Th><Table.Th>Total</Table.Th><Table.Th>Payment</Table.Th><Table.Th>Fulfillment</Table.Th></Table.Tr></Table.Thead><Table.Tbody>{orders.map((order) => <Table.Tr key={order._id}><Table.Td><Text size="sm" fw={600}>{order.orderNumber}</Text></Table.Td><Table.Td><Text size="sm">{order.user?.fullName || order.shippingAddress?.fullName || "Customer"}</Text><Text size="xs" c="dimmed">{order.user?.email || order.shippingAddress?.phone}</Text></Table.Td><Table.Td>{formatDate(order.createdAt)}</Table.Td><Table.Td>{formatPrice(order.totalAmount)}</Table.Td><Table.Td><Badge variant="light" color={order.paymentStatus === "paid" ? "teal" : "gray"}>{order.paymentStatus}</Badge></Table.Td><Table.Td><Select aria-label={`Status for ${order.orderNumber}`} data={order.orderStatus === "pending" ? [{ value: "pending", label: "pending", disabled: true }, ...orderStatuses] : orderStatuses} value={order.orderStatus} onChange={(value) => onStatus(order, value)} disabled={busy || ["delivered", "cancelled"].includes(order.orderStatus)} w={140} size="xs" /></Table.Td></Table.Tr>)}</Table.Tbody></Table></Table.ScrollContainer></Paper>;
+  return <Paper withBorder radius="md" p="md"><Table.ScrollContainer minWidth={920}><Table><Table.Thead><Table.Tr><Table.Th>Order</Table.Th><Table.Th>Customer</Table.Th><Table.Th>Placed</Table.Th><Table.Th>Total</Table.Th><Table.Th>Payment</Table.Th><Table.Th>Fulfillment</Table.Th><Table.Th>Details</Table.Th></Table.Tr></Table.Thead><Table.Tbody>{orders.map((order) => <Table.Tr key={order._id}><Table.Td><Text size="sm" fw={600}>{order.orderNumber}</Text></Table.Td><Table.Td><Text size="sm">{order.user?.fullName || order.shippingAddress?.fullName || "Customer"}</Text><Text size="xs" c="dimmed">{order.user?.email || order.shippingAddress?.phone}</Text></Table.Td><Table.Td>{formatDate(order.createdAt)}</Table.Td><Table.Td>{formatPrice(order.totalAmount)}</Table.Td><Table.Td><Badge variant="light" color={order.paymentStatus === "success" || order.paymentStatus === "paid" ? "teal" : "gray"}>{order.paymentStatus}</Badge></Table.Td><Table.Td><Select aria-label={`Status for ${order.orderNumber}`} data={order.orderStatus === "pending" ? [{ value: "pending", label: "pending", disabled: true }, ...orderStatuses] : orderStatuses} value={order.orderStatus} onChange={(value) => onStatus(order, value)} disabled={busy || ["delivered", "cancelled"].includes(order.orderStatus)} w={140} size="xs" /></Table.Td><Table.Td><Button size="xs" variant="subtle" onClick={() => onView(order)}>View</Button></Table.Td></Table.Tr>)}</Table.Tbody></Table></Table.ScrollContainer></Paper>;
 }
 
 function CustomersTable({ customers }) {

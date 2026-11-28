@@ -125,9 +125,24 @@ const deleteNotification = async (req, res) => {
   }
 };
 
+// Remove only the signed-in user's notifications.
+const deleteAllNotifications = async (req, res) => {
+  try {
+    const result = await Notification.deleteMany({ recipient: req.user.userId });
+    res.status(200).json({
+      success: true,
+      message: "All notifications deleted",
+      deletedCount: result.deletedCount || 0,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 module.exports = {
   getMyNotifications,
   markAsRead,
   markAllAsRead,
   deleteNotification,
+  deleteAllNotifications,
 };

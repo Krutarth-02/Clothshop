@@ -10,7 +10,15 @@ export const workspaceApi = api.injectEndpoints({
       query: (body) => ({ url: "/workspaces", method: "POST", body }),
       invalidatesTags: ["Workspaces"],
     }),
+    updateWorkspace: builder.mutation({
+      query: ({ workspaceId, body }) => ({
+        url: `/workspaces/${workspaceId}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Workspaces"],
+    }),
   }),
 });
 
-export const { useGetMyWorkspacesQuery, useCreateWorkspaceMutation } = workspaceApi;
+export const { useGetMyWorkspacesQuery, useCreateWorkspaceMutation, useUpdateWorkspaceMutation } = workspaceApi;

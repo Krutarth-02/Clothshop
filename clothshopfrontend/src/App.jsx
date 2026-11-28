@@ -1,7 +1,7 @@
 import { readStorage, writeStorage } from "./redux/api/baseQueryWithAuth";
 import { createElement, lazy, Suspense, useState } from "react";
 import { Toaster } from "react-hot-toast";
-import { BrowserRouter, Link, Route, Routes } from "react-router";
+import { BrowserRouter, Link, Navigate, Route, Routes, useParams } from "react-router";
 import { Button, Container, MantineProvider, Stack, Title } from "@mantine/core";
 import MainLayout from "./routes/MainLayout";
 import PrivateRoute from "./routes/PrivateRoute";
@@ -29,7 +29,6 @@ const AdminLogin = lazy(() => import("./pages/Admin/AdminLogin"));
 const AdminRegister = lazy(() => import("./pages/Admin/AdminRegister"));
 const AdminDashboard = lazy(() => import("./pages/Admin/AdminDashboard"));
 const AdminAccountSettings = lazy(() => import("./pages/Admin/AdminAccountSettings"));
-const WorkspaceDashboard = lazy(() => import("./pages/Admin/WorkspaceDashboard"));
 const AdminRoute = lazy(() => import("./routes/AdminRoute"));
 const SuperAdminLogin = lazy(() => import("./pages/Admin/SuperAdminLogin"));
 const SuperAdminRoute = lazy(() => import("./routes/SuperAdminRoute"));
@@ -52,6 +51,11 @@ function NotFound() {
     <Title order={1}>Page not found</Title>
     <Button component={Link} to="/" color="dark">Back to store</Button>
   </Stack></Container>;
+}
+
+function LegacyWorkspaceRedirect() {
+  const { section } = useParams();
+  return <Navigate to={section ? `/admin/${section}` : "/admin"} replace />;
 }
 
 export default function App() {
@@ -80,8 +84,8 @@ export default function App() {
           <Route path="/admin/account" element={<RouteScreen component={AdminAccountSettings} />} />
           <Route path="/admin/account/:section" element={<RouteScreen component={AdminAccountSettings} />} />
           <Route path="/admin/:section" element={<RouteScreen component={AdminDashboard} />} />
-          <Route path="/admin/workspaces/:workspaceId" element={<RouteScreen component={WorkspaceDashboard} />} />
-          <Route path="/admin/workspaces/:workspaceId/:section" element={<RouteScreen component={AdminDashboard} />} />
+          <Route path="/admin/workspaces/:workspaceId" element={<LegacyWorkspaceRedirect />} />
+          <Route path="/admin/workspaces/:workspaceId/:section" element={<LegacyWorkspaceRedirect />} />
         </Route>
         <Route element={<PublicRoute />}>
           <Route path="/login" element={<RouteScreen component={Login} />} />

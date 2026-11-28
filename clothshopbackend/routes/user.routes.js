@@ -19,7 +19,7 @@ const {
 const authMiddleware = require("../middlewares/auth.middleware");
 const { apiLimiter } = require("../middlewares/rateLimiter.middleware");
 const authorizeRoles = require("../middlewares/role.middleware");
-const upload = require("../middlewares/upload.middleware");
+const upload = require("../middlewares/profilePictureUpload.middleware");
 // Get user profile
 router
   .get("/profile", authMiddleware, getUserProfile)
@@ -36,10 +36,11 @@ router
   // Profile picture upload/update
   .patch(
     "/profile/picture",
+    authMiddleware,
     upload.single("profilePicture"),
     updateProfilePicture,
   )
 
   // Remove profile picture
-  .delete("/profile/picture", removeProfilePicture);
+  .delete("/profile/picture", authMiddleware, removeProfilePicture);
 module.exports = router;

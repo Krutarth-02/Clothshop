@@ -1,7 +1,9 @@
 const express = require("express");
+const path = require("node:path");
 const { createServer } = require("node:http");
 const app = express();
 const connectDB = require("./config/db");
+const { connectRedis } = require("./config/redis");
 const { initializeSocket } = require("./config/socket");
 const getFrontendOrigin = require("./config/frontendOrigin");
 const startNotificationCron = require("./cron/notificationCron");
@@ -23,6 +25,7 @@ app.use(
 );
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use("/uploads", express.static(path.join(__dirname, "public", "uploads")));
 
 // Routes
 const authRoute = require("./routes/auth.routes");
@@ -60,6 +63,11 @@ app.use(errorHandler);
 const port = process.env.PORT || 3000;
 async function startServer() {
   await connectDB();
+  try {
+    await connectRedis();
+  } catch (error) {
+    console.error("Redis unavailable; continuing without cache:", error.message);
+  }
   await seedSuperAdmin();
   const httpServer = createServer(app);
   initializeSocket(httpServer);

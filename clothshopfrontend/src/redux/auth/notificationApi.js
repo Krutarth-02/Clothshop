@@ -5,7 +5,7 @@ import { apiBaseUrl } from "../api/baseQueryWithAuth";
 export const notificationApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getNotifications: builder.query({
-      query: () => "/notifications",
+      query: () => "/notifications?limit=50",
       providesTags: ["Notifications"],
       keepUnusedDataFor: 0,
       async onCacheEntryAdded(_userId, { dispatch, cacheEntryRemoved }) {
@@ -36,10 +36,30 @@ export const notificationApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, error) => !error || error.status === 409 ? ["Notifications"] : [],
     }),
+    markNotificationRead: builder.mutation({
+      query: (notificationId) => ({ url: `/notifications/${encodeURIComponent(notificationId)}/read`, method: "PATCH" }),
+      invalidatesTags: ["Notifications"],
+    }),
+    markAllNotificationsRead: builder.mutation({
+      query: () => ({ url: "/notifications/read-all", method: "PATCH" }),
+      invalidatesTags: ["Notifications"],
+    }),
+    deleteNotification: builder.mutation({
+      query: (notificationId) => ({ url: `/notifications/${encodeURIComponent(notificationId)}`, method: "DELETE" }),
+      invalidatesTags: ["Notifications"],
+    }),
+    deleteAllNotifications: builder.mutation({
+      query: () => ({ url: "/notifications", method: "DELETE" }),
+      invalidatesTags: ["Notifications"],
+    }),
   }),
 });
 
 export const {
   useGetNotificationsQuery,
   useRespondToDeliveryMutation,
+  useMarkNotificationReadMutation,
+  useMarkAllNotificationsReadMutation,
+  useDeleteNotificationMutation,
+  useDeleteAllNotificationsMutation,
 } = notificationApi;

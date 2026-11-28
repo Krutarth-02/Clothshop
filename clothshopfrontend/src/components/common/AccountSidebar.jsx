@@ -4,6 +4,7 @@ import UserAvatar from "./UserAvatar";
 
 const AccountSidebar = ({
   user,
+  profileActions,
   items,
   active,
   onSelect,
@@ -29,6 +30,7 @@ const AccountSidebar = ({
             {user.email}
           </Text>
         </Box>
+        {profileActions}
         <Divider my={4} />
         <Stack component="nav" aria-label="Profile sections" gap={6}>
           {items.map(({ value, label, icon }) => (

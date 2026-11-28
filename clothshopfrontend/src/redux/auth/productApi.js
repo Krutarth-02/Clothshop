@@ -9,13 +9,24 @@ export const productApi = api.injectEndpoints({
       providesTags: ["Products"],
       infiniteQueryOptions: {
         initialPageParam: 1,
-        getNextPageParam: (lastPage) => lastPage.hasMore ? lastPage.page + 1 : undefined,
+        getNextPageParam: (lastPage) => {
+          const { page, totalPages } = lastPage.pagination || {};
+          return page < totalPages ? page + 1 : undefined;
+        },
       },
       query: ({ queryArg: keyword, pageParam }) => ({
-        url: "/products/search",
-        params: { keyword, page: pageParam },
+        url: "/search/products",
+        params: { search: keyword, page: pageParam, limit: 5 },
         method: "GET",
       }),
+    }),
+    getSearchProducts: builder.query({
+      query: ({ search, page = 1, limit = 50 }) => ({
+        url: "/search/products",
+        params: { search, page, limit },
+        method: "GET",
+      }),
+      providesTags: ["Products"],
     }),
     getProducts: builder.query({
       providesTags: ["Products"],
@@ -43,12 +54,12 @@ export const productApi = api.injectEndpoints({
       providesTags: ["Products"],
     }),
     placeBuyNowOrder: builder.mutation({
-      query: ({ productId, ...body }) => ({
-        url: `/products/${encodeURIComponent(productId)}/orders`,
+      query: (body) => ({
+        url: "/orders/buy-now",
         method: "POST",
         body,
       }),
-      invalidatesTags: (_result, error) => error ? [] : ["Products", "Payments", "Notifications", "Cart", "Wishlist"],
+      invalidatesTags: (_result, error) => error ? [] : ["Products", "Payments", "Notifications", "Orders", "Cart", "Wishlist"],
     }),
   }),
 });
@@ -56,6 +67,7 @@ export const productApi = api.injectEndpoints({
 export const {
   useGetProductsQuery,
   useSearchProductsInfiniteQuery,
+  useGetSearchProductsQuery,
   useGetProductByIdQuery,
   useGetWorkspaceProductsQuery,
   usePlaceBuyNowOrderMutation,

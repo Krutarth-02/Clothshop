@@ -2,41 +2,19 @@ import { formatPrice } from "../../components/product/productOptions";
 import { Anchor, Badge, Button, Divider, Group, Image, Paper, Stack, Text, ThemeIcon, Title } from "@mantine/core";
 import { Package, RefreshCw, ShoppingBag } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useGetPaymentsQuery } from "../../redux/auth/authApi";
+import { useGetMyOrdersQuery } from "../../redux/auth/orderApi";
 import ErrorAlert from "../../components/common/ErrorAlert";
 import LoadingState from "../../components/common/Loader";
-const money = value => formatPrice(value, {
-  fallback: "Unavailable"
-});
-const statuses = {
-  pending: {
-    label: "Payment pending",
-    color: "orange"
-  },
-  paid: {
-    label: "Paid",
-    color: "green"
-  },
-  failed: {
-    label: "Payment failed",
-    color: "red"
-  },
-  refunded: {
-    label: "Refunded",
-    color: "blue"
-  }
-};
+const orderStatusColors = { pending: "orange", confirmed: "blue", processing: "violet", shipped: "cyan", delivered: "teal", cancelled: "red" };
 const OrderHistory = () => {
   const {
-    data,
+    currentData,
     isLoading,
     isFetching,
-    error,
+    isError,
     refetch
-  } = useGetPaymentsQuery(undefined, {
-    refetchOnMountOrArgChange: true
-  });
-  const records = Array.isArray(data?.data) ? data.data : [];
+  } = useGetMyOrdersQuery({ page: 1, limit: 100 }, { refetchOnMountOrArgChange: true });
+  const orders = Array.isArray(currentData?.data) ? currentData.data : [];
   return <Stack gap="lg">
       <Group justify="space-between" align="flex-start">
         <Stack gap={5}>
@@ -44,14 +22,14 @@ const OrderHistory = () => {
             Order History
           </Title>
           <Text size="sm" c="dimmed">
-            View your purchase references, payment amounts and status.
+            Review your orders, items, payment status, and totals.
           </Text>
         </Stack>
         <Button variant="default" size="xs" leftSection={<RefreshCw size={14} />} onClick={refetch} loading={isFetching}>
           Refresh
         </Button>
       </Group>
-      {error ? <ErrorAlert title="Unable to load order history" message="Please try again when your connection is available." onRetry={refetch} /> : isLoading || isFetching && !data ? <LoadingState label="Loading order history" minHeight={240} /> : !records.length ? <Paper withBorder radius="md" p={{
+      {isError ? <ErrorAlert title="Unable to load order history" message="Please try again when your connection is available." onRetry={refetch} /> : isLoading || isFetching && !currentData ? <LoadingState label="Loading order history" minHeight={240} /> : !orders.length ? <Paper withBorder radius="md" p={{
       base: 24,
       sm: 48
     }}>
@@ -63,28 +41,26 @@ const OrderHistory = () => {
               No orders yet
             </Title>
             <Text size="sm" c="dimmed" maw={350}>
-              There are no purchases to show for this account. Explore the
-              collection and save your favourites for later.
+              Your completed and in-progress purchases will appear here.
             </Text>
             <Button component={Link} to="/shop" color="dark" leftSection={<ShoppingBag size={16} />}>
               Explore the collection
             </Button>
           </Stack>
-        </Paper> : records.map(payment => {
-      const status = statuses[payment.status] || {
-        label: "Status unavailable",
-        color: "gray"
-      };
-      const products = Array.isArray(payment.productId) ? payment.productId : [];
-      const createdAt = new Date(payment.createdAt);
-      return <Paper key={payment._id} withBorder radius="md" p={{
+        </Paper> : orders.map(order => {
+      const orderStatus = String(order.orderStatus || "pending").toLowerCase();
+      const paymentStatus = String(order.paymentStatus || "pending").replaceAll("_", " ");
+      const paymentColor = ["success", "paid"].includes(paymentStatus) ? "teal" : paymentStatus === "failed" ? "red" : paymentStatus.includes("refund") ? "blue" : "orange";
+      const paymentMethod = String(order.paymentMethod || "").toUpperCase();
+      const createdAt = new Date(order.createdAt);
+      return <Paper key={order._id} withBorder radius="md" p={{
         base: 18,
         sm: 24
       }}>
               <Group justify="space-between" align="flex-start" gap="sm">
                 <Stack gap={4}>
                   <Text fw={600} size="sm">
-                    Reference #{String(payment._id).slice(-8).toUpperCase()}
+                    Order {order.orderNumber || `#${String(order._id).slice(-8).toUpperCase()}`}
                   </Text>
                   <Text size="xs" c="dimmed">
                     {Number.isNaN(createdAt.getTime()) ? "Date unavailable" : createdAt.toLocaleDateString("en-IN", {
@@ -94,45 +70,44 @@ const OrderHistory = () => {
               })}
                   </Text>
                 </Stack>
-                <Badge color={status.color} variant="light">
-                  {status.label}
-                </Badge>
+                <Stack gap={6} align="flex-end"><Badge color={orderStatusColors[orderStatus] || "gray"} variant="light">{orderStatus}</Badge><Badge color={paymentColor} variant="outline">Payment: {paymentStatus}</Badge></Stack>
               </Group>
               <Divider my="md" />
               <Stack gap="md">
-                {products.length ? products.map((product, index) => {
-            const available = product && typeof product === "object" && product._id;
-            return <Group key={available ? `${product._id}-${index}` : index} wrap="nowrap" gap="md">
-                        <Image src={available ? product.image : null} alt={available ? product.name : "Unavailable product"} w={54} h={68} radius="sm" style={{
+                {Array.isArray(order.items) && order.items.length ? order.items.map((item, index) => {
+            const productId = item.product?._id || item.product;
+            const productName = item.productName || item.product?.name || "Product";
+            const productImage = item.productImage || item.product?.image || "";
+            const quantity = Number(item.quantity) || 1;
+            const itemTotal = Number(item.subtotal) || (Number(item.price) || 0) * quantity;
+            const options = [item.color, item.size].filter(Boolean).join(" · ");
+            return <Group key={`${productId || productName}-${index}`} wrap="nowrap" gap="md">
+                        <Image src={productImage || null} alt={productName} w={54} h={68} radius="sm" fit="cover" style={{
                 flexShrink: 0
               }} fallbackSrc="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='68'%3E%3Crect width='100%25' height='100%25' fill='%23e6e3dc'/%3E%3C/svg%3E" />
                         <Stack gap={4} style={{
-                minWidth: 0
+                minWidth: 0, flex: 1
               }}>
-                          {available ? <Anchor component={Link} to={`/product/${product._id}`} c="var(--mantine-color-text)" size="sm" fw={500}>
-                              {product.name}
-                            </Anchor> : <Text size="sm" c="dimmed">
-                              Product no longer available
-                            </Text>}
-                          {available && product.category && <Text size="xs" c="dimmed">
-                              {product.category}
-                            </Text>}
+                          {productId ? <Anchor component={Link} to={`/product/${productId}`} c="var(--mantine-color-text)" size="sm" fw={500}>{productName}</Anchor> : <Text size="sm" fw={500}>{productName}</Text>}
+                          {options && <Text size="xs" c="dimmed">{options}</Text>}
+                          <Text size="xs" c="dimmed">Qty {quantity} · {formatPrice(Number(item.price) || 0)} each</Text>
                         </Stack>
+                        <Text size="sm" fw={550}>{formatPrice(itemTotal)}</Text>
                       </Group>;
           }) : <Text size="sm" c="dimmed">
-                    Product details are no longer available.
+                    Item details are unavailable for this order.
                   </Text>}
               </Stack>
               <Divider my="md" />
               <Group justify="space-between" gap="md">
                 <Text size="xs" c="dimmed">
-                  {payment.paymentMethod === "cod" ? "Cash on Delivery" : payment.paymentMethod === "online" ? "Online payment" : "Payment method unavailable"}
+                  {paymentMethod === "COD" ? "Cash on delivery" : paymentMethod || "Payment method unavailable"}
                 </Text>
                 <Stack gap={2} align="flex-end">
                   <Text size="xs" c="dimmed">
                     Total amount
                   </Text>
-                  <Text fw={600}>{money(payment.totalAmount)}</Text>
+                  <Text fw={700}>{formatPrice(Number(order.totalAmount) || 0)}</Text>
                 </Stack>
               </Group>
             </Paper>;

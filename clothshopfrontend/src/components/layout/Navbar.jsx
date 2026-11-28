@@ -272,15 +272,10 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
                     <Bell size={20} />
                   </ActionIcon>
                 </Indicator>
-                <Indicator
-                  label={wishlistCount > 99 ? "99+" : wishlistCount}
-                  disabled={!wishlistCount} size={18} color="red" offset={5}
-                >
-                  <ActionIcon component={Link} to="/wishlist" variant="subtle" color="gray" size={actionSize}
-                    aria-label={`Wishlist, ${wishlistCount} saved products`}>
-                    <Heart size={20} fill={wishlistCount ? "var(--mantine-color-red-6)" : "none"} color={wishlistCount ? "var(--mantine-color-red-6)" : "currentColor"} />
-                  </ActionIcon>
-                </Indicator>
+                <ActionIcon component={Link} to="/wishlist" variant="subtle" color="gray" size={actionSize}
+                  aria-label="Wishlist">
+                  <Heart size={20} fill={wishlistCount ? "var(--mantine-color-red-6)" : "none"} color={wishlistCount ? "var(--mantine-color-red-6)" : "currentColor"} />
+                </ActionIcon>
                 <Indicator
                   label={cartCount > 99 ? "99+" : cartCount}
                   disabled={!cartCount}

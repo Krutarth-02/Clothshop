@@ -1,9 +1,29 @@
 const Workspace = require("../models/Workspace");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+
+const removeUploadedFile = async (filename) => {
+  if (!filename) return;
+  const filepath = path.join(__dirname, "..", "public", "uploads", path.basename(filename));
+  await fs.unlink(filepath).catch(() => {});
+};
+
+const removePreviousLocalLogo = async (logo) => {
+  if (typeof logo !== "string" || !logo.startsWith("/uploads/")) return;
+  await removeUploadedFile(logo.slice("/uploads/".length));
+};
 
 // Create workspace
 const createWorkspace = async (req, res) => {
   try {
     const { name, slug, description, logo } = req.body;
+
+    const ownedWorkspace = await Workspace.findOne({ owner: req.user._id });
+    if (ownedWorkspace) {
+      return res.status(409).json({
+        message: "Your admin account already has a workspace.",
+      });
+    }
 
     const existing = await Workspace.findOne({ slug });
 
@@ -50,6 +70,49 @@ const getMyWorkspaces = async (req, res) => {
   }
 };
 
+// Update an admin's own workspace details and optional local logo upload.
+const updateWorkspace = async (req, res) => {
+  const uploadedFilename = req.file?.filename;
+  try {
+    const workspace = req.workspace;
+    const { name, slug, description } = req.body;
+
+    if (name !== undefined) {
+      if (typeof name !== "string" || !name.trim()) {
+        await removeUploadedFile(uploadedFilename);
+        return res.status(400).json({ message: "Workspace name is required." });
+      }
+      workspace.name = name.trim();
+    }
+
+    if (slug !== undefined) {
+      const normalizedSlug = String(slug).trim().toLowerCase();
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedSlug)) {
+        await removeUploadedFile(uploadedFilename);
+        return res.status(400).json({ message: "Workspace address must use lowercase letters, numbers, and hyphens." });
+      }
+      const existing = await Workspace.findOne({ slug: normalizedSlug, _id: { $ne: workspace._id } });
+      if (existing) {
+        await removeUploadedFile(uploadedFilename);
+        return res.status(409).json({ message: "Workspace slug already exists." });
+      }
+      workspace.slug = normalizedSlug;
+    }
+
+    if (description !== undefined) workspace.description = String(description).trim();
+
+    const previousLogo = workspace.logo;
+    if (uploadedFilename) workspace.logo = `/uploads/${uploadedFilename}`;
+    await workspace.save();
+    if (uploadedFilename && previousLogo !== workspace.logo) await removePreviousLocalLogo(previousLogo);
+
+    return res.status(200).json({ success: true, workspace });
+  } catch (error) {
+    await removeUploadedFile(uploadedFilename);
+    return res.status(500).json({ message: error.message });
+  }
+};
+
 // Get all workspaces - superadmin
 const getAllWorkspaces = async (req, res) => {
   try {
@@ -69,4 +132,4 @@ const getAllWorkspaces = async (req, res) => {
   }
 };
 
-module.exports = { createWorkspace, getMyWorkspaces, getAllWorkspaces };
+module.exports = { createWorkspace, updateWorkspace, getMyWorkspaces, getAllWorkspaces };

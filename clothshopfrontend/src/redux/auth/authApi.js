@@ -40,6 +40,14 @@ export const authApi = api.injectEndpoints({
         await handleUpdateProfile(arg, toolkitApi);
       },
     }),
+    updateProfilePicture: builder.mutation({
+      query: (body) => ({ url: "/user/profile/picture", method: "PATCH", body }),
+      invalidatesTags: ["Profile"],
+    }),
+    removeProfilePicture: builder.mutation({
+      query: () => ({ url: "/user/profile/picture", method: "DELETE" }),
+      invalidatesTags: ["Profile"],
+    }),
     changePassword: builder.mutation({
       query: (body) => ({ url: "/user/change-password", method: "PATCH", body }),
     }),
@@ -82,6 +90,8 @@ export const {
   useGetProfileQuery,
   useGetPaymentsQuery,
   useUpdateProfileMutation,
+  useUpdateProfilePictureMutation,
+  useRemoveProfilePictureMutation,
   useChangePasswordMutation,
   useDeleteAccountMutation,
   useLogoutMutation,

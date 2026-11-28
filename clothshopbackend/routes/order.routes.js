@@ -3,6 +3,7 @@ const router = express.Router();
 
 const {
   createOrder,
+  createBuyNowOrder,
   getMyOrders,
   getOrderById,
   getWorkspaceOrders,
@@ -18,6 +19,7 @@ router.use(authMiddleware);
 
 // Customer
 router.post("/", authorizeRoles("user"), createOrder);
+router.post("/buy-now", authorizeRoles("user"), createBuyNowOrder);
 router.get("/my-orders", authorizeRoles("user"), getMyOrders);
 router.patch("/:orderId/cancel", authorizeRoles("user"), cancelMyOrder);
 

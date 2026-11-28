@@ -3,7 +3,7 @@ import { Anchor, Badge, Box, Breadcrumbs, Button, Container, Grid, Group, Pagina
 import { useReducedMotion } from "@mantine/hooks";
 import { ArrowRight, SlidersHorizontal, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useGetProductsQuery } from "../../redux/auth/productApi";
+import { useGetProductsQuery, useGetSearchProductsQuery } from "../../redux/auth/productApi";
 import { productOptions, formatPrice } from "../../components/product/productOptions";
 import ProductGrid from "../../components/common/ProductGrid";
 import ProductLayoutToggle from "../../components/common/ProductLayoutToggle";
@@ -54,16 +54,36 @@ const Shop = ({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [layout, setLayout] = useProductLayout();
   const reducedMotion = useReducedMotion();
+  const searchTerm = searchParams.get("q")?.trim() || "";
   const {
-    data,
+    data: catalogData,
     isLoading,
     isError,
     error,
     refetch
   } = useGetProductsQuery(undefined, {
-    refetchOnMountOrArgChange: true
+    refetchOnMountOrArgChange: true,
+    skip: Boolean(searchTerm)
   });
-  const products = Array.isArray(data?.data) ? data.data : [];
+  const { data: searchData, isLoading: searchLoading, isError: searchError, error: searchQueryError, refetch: refetchSearch } = useGetSearchProductsQuery(
+    { search: searchTerm, limit: 50 },
+    { skip: !searchTerm, refetchOnMountOrArgChange: true }
+  );
+  const fallbackCatalog = useGetProductsQuery({ limit: 50 }, {
+    refetchOnMountOrArgChange: true,
+    skip: !searchTerm || !searchError
+  });
+  const fallbackMatches = (fallbackCatalog.currentData?.data || []).filter(product => {
+    const searchable = [product.name, product.description, product.category].join(" ").toLowerCase();
+    return searchTerm.toLowerCase().split(/\s+/).filter(Boolean).every(word => searchable.includes(word));
+  });
+  const products = searchTerm
+    ? (searchError ? fallbackMatches : Array.isArray(searchData?.data) ? searchData.data : [])
+    : (Array.isArray(catalogData?.data) ? catalogData.data : []);
+  const pageLoading = searchTerm ? searchError ? fallbackCatalog.isFetching : searchLoading : isLoading;
+  const pageError = searchTerm ? searchError && fallbackCatalog.isError : isError;
+  const pageErrorDetails = searchTerm ? fallbackCatalog.error || searchQueryError : error;
+  const retryProducts = searchTerm ? () => { void refetchSearch(); void fallbackCatalog.refetch(); } : refetch;
   const collectionProducts = products.filter(product => !content.aliases || content.aliases.includes(product.category?.trim().toLowerCase()));
   const options = {
     categories: distinct(collectionProducts.map(product => product.category?.trim())).sort((a, b) => a.localeCompare(b)),
@@ -96,7 +116,8 @@ const Shop = ({
     const colours = productOptions(product.color),
       sizes = productOptions(product.size);
     const searchText = [product.name, product.category, product.description, ...colours, ...sizes].join(" ").toLowerCase().replace(/\bt[ -]?shirts?\b/g, "t-shirt").replace(/shirts\b/g, "shirt");
-    return (!values.category || product.category?.trim().toLowerCase() === values.category.toLowerCase()) && searchWords.every(word => searchText.includes(word)) && (searchParams.get("searchBy") !== "name" || query.split(/\s+/).filter(Boolean).every(word => product.name?.toLowerCase().includes(word))) && (!values.size || sizes.some(size => size.toLowerCase() === values.size.toLowerCase())) && (!values.colour || colours.some(colour => colour.toLowerCase() === values.colour.toLowerCase())) && Number.isFinite(product.price) && product.price >= values.minPrice && product.price <= values.maxPrice && (!values.inStock || Number.isInteger(product.stock) && product.stock > 0);
+    const matchesSearch = searchTerm || searchWords.every(word => searchText.includes(word));
+    return (!values.category || product.category?.trim().toLowerCase() === values.category.toLowerCase()) && matchesSearch && (!values.size || sizes.some(size => size.toLowerCase() === values.size.toLowerCase())) && (!values.colour || colours.some(colour => colour.toLowerCase() === values.colour.toLowerCase())) && Number.isFinite(product.price) && product.price >= values.minPrice && product.price <= values.maxPrice && (!values.inStock || Number.isInteger(product.stock) && product.stock > 0);
   }).sort((a, b) => {
     if (sort === "price-asc") return a.price - b.price;
     if (sort === "price-desc") return b.price - a.price;
@@ -148,11 +169,11 @@ const Shop = ({
     values,
     options,
     priceLimit,
-    disabled: isLoading || isError,
+    disabled: pageLoading || pageError,
     onChange: updateFilter,
     onClear: clearFilters
   };
-  const needsLogin = error?.status === 401 || error?.status === 403;
+  const needsLogin = pageErrorDetails?.status === 401 || pageErrorDetails?.status === 403;
   return <Container component="main" py={{
     base: 24,
     md: 36
@@ -187,7 +208,7 @@ const Shop = ({
             <Text size="sm" c="dimmed" lh={1.7} mb="lg">{content.description}</Text>
             <Group justify="space-between" align="flex-end" mb="lg" gap="md">
               <Stack gap={10}>
-                <Text size="sm" c="dimmed" aria-live="polite">{isLoading ? "Loading products..." : isError ? "Products could not load" : filteredProducts.length + (filteredProducts.length === 1 ? " result" : " results")}</Text>
+                <Text size="sm" c="dimmed" aria-live="polite">{pageLoading ? "Loading products..." : pageError ? "Products could not load" : filteredProducts.length + (filteredProducts.length === 1 ? " result" : " results")}</Text>
                 <Button hiddenFrom="md" variant="default" leftSection={<SlidersHorizontal size={16} />} onClick={() => setFiltersOpen(true)}>Filters{activeFilters.length ? " (" + activeFilters.length + ")" : ""}</Button>
               </Stack>
               <Group align="flex-end" gap="xs"><Select label="Sort by" aria-label="Sort products" value={sort} onChange={value => updateFilter("sort", value)} allowDeselect={false} w={{
@@ -216,11 +237,11 @@ const Shop = ({
             }}>
               <Group component="span" gap={6} wrap="nowrap">{filter.label}<Button variant="transparent" color="gray" size="compact-xs" p={0} aria-label={"Remove " + filter.label + " filter"} onClick={() => updateFilter(filter.key, "")}><X size={13} /></Button></Group>
             </Badge>)}</Group>}
-            {isLoading ? <ProductGrid loading placeholderCount={6} cols={{
+            {pageLoading ? <ProductGrid loading placeholderCount={6} cols={{
             base: 1,
             xs: 2,
             lg: 3
-          }} /> : isError ? <ErrorAlert color="gray" title={needsLogin ? "Sign in to browse the collection" : "We couldn't load the collection"} onRetry={refetch} retryLabel="Try again">
+          }} /> : pageError ? <ErrorAlert color="gray" title={needsLogin ? "Sign in to browse the collection" : "We couldn't load the collection"} onRetry={retryProducts} retryLabel="Try again">
                 <Text size="sm">{needsLogin ? "Sign in to check the current products and availability." : "Please try again to load the latest pieces."}</Text>
                 {needsLogin && <Button component={Link} to="/login" color="dark" mt="md">Sign in</Button>}
               </ErrorAlert> : visibleProducts.length ? <><ProductGrid products={visibleProducts} onPreview={setPreview} cols={{

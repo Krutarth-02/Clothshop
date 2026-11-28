@@ -3,6 +3,7 @@ const router = express.Router();
 const authMiddleware = require("../middlewares/auth.middleware");
 const {
   deleteNotification,
+  deleteAllNotifications,
   getMyNotifications,
   markAllAsRead,
   markAsRead,
@@ -12,6 +13,7 @@ router.use(authMiddleware);
 router.get("/", getMyNotifications);
 
 router.patch("/read-all", markAllAsRead);
+router.delete("/", deleteAllNotifications);
 
 router.patch("/:id/read", markAsRead);
 

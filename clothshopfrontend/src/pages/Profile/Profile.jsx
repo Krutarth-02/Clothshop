@@ -7,10 +7,11 @@ import { useState } from "react";
 import { useFormik } from "formik";
 import {
   Anchor,
-  Box,
   Breadcrumbs,
   Button,
   Container,
+  FileButton,
+  Group,
   Grid,
   Paper,
   SimpleGrid,
@@ -20,15 +21,46 @@ import {
   Title,
 } from "@mantine/core";
 import { Link, useSearchParams } from "react-router-dom";
-import { Package, Save, Trash2, UserRound } from "lucide-react";
+import { ImagePlus, Package, Save, Trash2, UserRound } from "lucide-react";
 import toast from "react-hot-toast";
 import { clearSessionHints } from "../../redux/api/baseQueryWithAuth";
 import {
   useGetProfileQuery,
   useLogoutMutation,
   useUpdateProfileMutation,
+  useUpdateProfilePictureMutation,
+  useRemoveProfilePictureMutation,
 } from "../../redux/auth/authApi";
 import DeleteAccountModal from "../../components/common/DeleteAccountModal";
+
+const ProfilePictureSettings = ({ user }) => {
+  const [updatePicture, { isLoading: isUploading }] = useUpdateProfilePictureMutation();
+  const [removePicture, { isLoading: isRemoving }] = useRemoveProfilePictureMutation();
+  const savePicture = async (profilePicture, actions) => {
+    if (!profilePicture) return;
+    const body = new FormData();
+    body.append("profilePicture", profilePicture);
+    actions.setSubmitting(true);
+    try { await updatePicture(body).unwrap(); actions.resetForm(); toast.success("Profile image saved."); }
+    catch (error) { toast.error(error?.data?.message || "Unable to upload your profile image."); }
+    finally { actions.setSubmitting(false); }
+  };
+  const form = useFormik({
+    initialValues: { profilePicture: null },
+    validate: ({ profilePicture }) => {
+      if (!profilePicture) return { profilePicture: "Choose an image to upload." };
+      if (!["image/jpeg", "image/png", "image/webp"].includes(profilePicture.type)) return { profilePicture: "Choose a JPG, PNG, or WEBP image." };
+      if (profilePicture.size > 5 * 1024 * 1024) return { profilePicture: "Image must be 5 MB or smaller." };
+      return {};
+    },
+    onSubmit: async ({ profilePicture }, actions) => savePicture(profilePicture, actions),
+  });
+  const onRemove = async () => {
+    try { await removePicture().unwrap(); toast.success("Profile image removed."); }
+    catch (error) { toast.error(error?.data?.message || "Unable to remove your profile image."); }
+  };
+  return <form onSubmit={form.handleSubmit}><Stack gap="xs" mt="sm"><Text size="xs" c="dimmed">JPG, PNG, or WEBP · up to 5 MB</Text><Group gap="xs" wrap="wrap"><FileButton accept="image/jpeg,image/png,image/webp" disabled={isUploading || form.isSubmitting} onChange={async (file) => { if (!file) return; const errors = await form.validateForm({ profilePicture: file }); await form.setFieldValue("profilePicture", file, false); await form.setFieldTouched("profilePicture", true, false); if (errors.profilePicture) return; await savePicture(file, form); }}>{(buttonProps) => <Button {...buttonProps} type="button" size="xs" color="dark" leftSection={<ImagePlus size={14} />} loading={isUploading || form.isSubmitting}>Upload image</Button>}</FileButton>{user.profilePicture?.url && <Button type="button" size="xs" variant="default" color="red" leftSection={<Trash2 size={14} />} onClick={onRemove} loading={isRemoving}>Remove</Button>}</Group>{form.touched.profilePicture && form.errors.profilePicture && <Text size="xs" c="red">{form.errors.profilePicture}</Text>}</Stack></form>;
+};
 
 const ProfileContent = ({ user }) => {
   const [params, setParams] = useSearchParams();
@@ -107,6 +139,7 @@ const ProfileContent = ({ user }) => {
         <Grid.Col span={{ base: 12, md: 4, lg: 3 }}>
           <AccountSidebar
             user={user}
+            profileActions={activeSection === "account" ? <ProfilePictureSettings user={user} /> : null}
             active={activeSection}
             onSelect={selectSection}
             onSignOut={signOut}

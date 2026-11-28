@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Anchor, Breadcrumbs, Button, Container, Group, NumberInput, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
-import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
+import { ActionIcon, Anchor, Breadcrumbs, Button, Container, Group, NumberInput, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { formatPrice } from "../../components/product/productOptions";
@@ -33,6 +33,16 @@ const Cart = () => {
       toast.success(result.message || "Removed from your bag.");
     } catch (error) { toast.error(error?.data?.message || "Unable to remove this item."); }
   };
+  const quantityControl = (product, quantity, width = 124) => <Group gap={6} wrap="nowrap" aria-label={`Quantity controls for ${product.name}`}>
+    <ActionIcon variant="default" size="md" aria-label={`Decrease ${product.name} quantity`} disabled={quantity <= 1 || updating || removing} onClick={() => void changeQuantity(product._id, quantity - 1)}>
+      <Minus size={14} />
+    </ActionIcon>
+    <NumberInput aria-label={`Quantity for ${product.name}`} min={1} max={product.stock} value={quantity} disabled={updating || removing} w={width} hideControls
+      onChange={(value) => { const parsed = Number(value); if (Number.isInteger(parsed) && parsed >= 1 && parsed !== quantity) void changeQuantity(product._id, parsed); }} />
+    <ActionIcon variant="default" size="md" aria-label={`Increase ${product.name} quantity`} disabled={updating || removing || (Number.isFinite(Number(product.stock)) && quantity >= Number(product.stock))} onClick={() => void changeQuantity(product._id, quantity + 1)}>
+      <Plus size={14} />
+    </ActionIcon>
+  </Group>;
 
   return <Container component="main" size="lg" py={{ base: 32, md: 56 }} mih="60vh">
     <Breadcrumbs mb="xl"><Anchor component={Link} to="/" c="dimmed">Home</Anchor><Text>Shopping bag</Text></Breadcrumbs>
@@ -47,13 +57,14 @@ const Cart = () => {
           <Title order={2} size="h3" fw={500}>Your bag is waiting for a little inspiration.</Title>
           <Button component={Link} to="/shop" color="dark" rightSection={<ArrowRight size={17} />}>Explore the collection</Button>
         </Stack> : <Stack gap="lg">
-          {layout === "grid" ? <SimpleGrid cols={{ base: 1, xs: 2, lg: 3 }} spacing="md">{items.map(({ product, quantity, subtotal }) => product && <ProductCard key={product._id} product={product} withBorder layout="grid" onPreview={setPreview}>
-            <Group justify="space-between" align="center" p="sm" wrap="wrap"><NumberInput aria-label={`Quantity for ${product.name}`} min={1} max={product.stock} value={quantity} disabled={updating || removing} w={92} onChange={(value) => { const parsed = Number(value); if (Number.isInteger(parsed) && parsed >= 1 && parsed !== quantity) void changeQuantity(product._id, parsed); }} /><Text fw={600}>{formatPrice(subtotal)}</Text><Button variant="subtle" color="red" size="compact-sm" leftSection={<Trash2 size={14} />} loading={removing} disabled={updating} onClick={() => void removeItem(product._id)}>Remove</Button></Group>
+          {layout === "grid" ? <SimpleGrid cols={{ base: 2, xs: 2, md: 3, lg: 3, xl: 4 }} spacing={{ base: "sm", md: "md" }} verticalSpacing={{ base: 14, md: 20 }}>{items.map(({ product, quantity, subtotal }) => product && <ProductCard key={product._id} product={product} withBorder layout="grid" onPreview={setPreview}>
+            <Group justify="space-between" align="center" p="sm" wrap="wrap">{quantityControl(product, quantity, 72)}<Text fw={600}>{formatPrice(subtotal)}</Text><Button variant="subtle" color="red" size="compact-sm" leftSection={<Trash2 size={14} />} loading={removing} disabled={updating} onClick={() => void removeItem(product._id)}>Remove</Button></Group>
           </ProductCard>)}</SimpleGrid> : <Stack gap="md">{items.map(({ product, quantity, subtotal }) => product && <ProductCard key={product._id} product={product} withBorder layout="list" onPreview={setPreview}>
-            <Group justify="space-between" align="center" p="sm" wrap="wrap"><NumberInput aria-label={`Quantity for ${product.name}`} min={1} max={product.stock} value={quantity} disabled={updating || removing} w={100} onChange={(value) => { const parsed = Number(value); if (Number.isInteger(parsed) && parsed >= 1 && parsed !== quantity) void changeQuantity(product._id, parsed); }} /><Text fw={600}>{formatPrice(subtotal)}</Text><Button variant="subtle" color="red" size="compact-sm" leftSection={<Trash2 size={14} />} loading={removing} disabled={updating} onClick={() => void removeItem(product._id)}>Remove</Button></Group>
+            <Group justify="space-between" align="center" p="sm" wrap="wrap">{quantityControl(product, quantity)}<Text fw={600}>{formatPrice(subtotal)}</Text><Button variant="subtle" color="red" size="compact-sm" leftSection={<Trash2 size={14} />} loading={removing} disabled={updating} onClick={() => void removeItem(product._id)}>Remove</Button></Group>
           </ProductCard>)}</Stack>}
           <Paper withBorder radius="md" p="lg">
             <Group justify="space-between"><Text fw={600}>Subtotal</Text><Text fw={700} size="lg">{formatPrice(cart?.totalAmount || 0)}</Text></Group>
+            <Button component={Link} to="/checkout" color="dark" fullWidth mt="md" rightSection={<ArrowRight size={16} />}>Continue to checkout</Button>
           </Paper>
         </Stack>}
     <ProductPreview product={preview} onClose={() => setPreview(null)} />

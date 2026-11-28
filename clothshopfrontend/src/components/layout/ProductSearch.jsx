@@ -1,11 +1,11 @@
-import { formatPrice } from "../product/productOptions";
+import { formatPrice, productImages } from "../product/productOptions";
 import { useEffect, useState } from "react";
 import { useFormik } from "formik";
 import { ActionIcon, Anchor, Box, Group, Image, Loader, Overlay, Paper, Portal, ScrollArea, Stack, Text, TextInput } from "@mantine/core";
 import { ArrowUpRight, Search, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDebouncedValue, useFocusReturn, useFocusTrap } from "@mantine/hooks";
-import { useSearchProductsInfiniteQuery } from "../../redux/auth/productApi";
+import { useGetProductsQuery, useSearchProductsInfiniteQuery } from "../../redux/auth/productApi";
 import ErrorAlert from "../common/ErrorAlert";
 const ProductSearch = ({
   onOpen,
@@ -39,10 +39,18 @@ const ProductSearch = ({
   } = useSearchProductsInfiniteQuery(keyword, {
     skip: !opened || !keyword
   });
+  const fallbackQuery = useGetProductsQuery({ limit: 50 }, {
+    skip: !opened || !keyword || !isError
+  });
   const waiting = query.trim() !== keyword;
-  const matches = waiting ? [] : [...new Map((data?.pages || []).flatMap(page => page.data || []).map(product => [product._id, product])).values()];
-  const total = data?.pages?.[0]?.total || 0;
-  const isLoading = Boolean(query.trim()) && (waiting || isFetching && !data);
+  const elasticMatches = [...new Map((data?.pages || []).flatMap(page => page.data || []).map(product => [product._id, product])).values()];
+  const fallbackMatches = (fallbackQuery.currentData?.data || []).filter(product => {
+    const searchable = [product.name, product.description, product.category].join(" ").toLowerCase();
+    return keyword.toLowerCase().split(/\s+/).filter(Boolean).every(word => searchable.includes(word));
+  });
+  const matches = waiting ? [] : isError ? fallbackMatches : elasticMatches;
+  const total = isError ? fallbackMatches.length : data?.pages?.[0]?.total || 0;
+  const isLoading = Boolean(query.trim()) && (waiting || isFetching && !data || fallbackQuery.isFetching);
   const resultsUrl = `/shop?${new URLSearchParams({
     q: query.trim(),
     searchBy: "name"
@@ -87,8 +95,8 @@ const ProductSearch = ({
             maxHeight: "calc(100dvh - 190px)",
             overflowY: "auto"
           }}>
-        <Box aria-live="polite"><Text size="xs" c="dimmed">{isLoading ? "Searching products…" : isError && !matches.length ? "Search is temporarily unavailable." : matches.length ? `${matches.length} of ${total} matching ${total === 1 ? "product" : "products"}` : `No products found for “${query.trim()}”. Try another product name.`}</Text></Box>
-        {query.trim() && !waiting && isError && !matches.length ? <ErrorAlert mt="md" title="Products couldn't load" message="Retry to search the collection." onRetry={refetch} /> : query.trim() && !isLoading && matches.length > 0 && <>
+        <Box aria-live="polite"><Text size="xs" c="dimmed">{isLoading ? "Searching products…" : isError && fallbackQuery.isError ? "Search is temporarily unavailable." : matches.length ? `${matches.length} matching ${matches.length === 1 ? "product" : "products"}${isError ? " (limited results)" : ` (${matches.length} of ${total})`}` : `No products found for “${query.trim()}”. Try another product name.`}</Text></Box>
+        {query.trim() && !waiting && isError && fallbackQuery.isError ? <ErrorAlert mt="md" title="Products couldn't load" message="Retry to search the collection." onRetry={() => { void refetch(); void fallbackQuery.refetch(); }} /> : query.trim() && !isLoading && matches.length > 0 && <>
           <ScrollArea.Autosize key={keyword} mah="min(40dvh, 320px)" mt="sm" type="auto" offsetScrollbars onBottomReached={loadMore}>
             <Stack gap={0} component="ul" m={0} p={0} style={{
                   listStyle: "none"
@@ -98,7 +106,7 @@ const ProductSearch = ({
                   }}>
                 <Anchor component={Link} to={`/product/${product._id}`} onClick={close} c="var(--mantine-color-text)" underline="never" display="block" py={8}>
                   <Group wrap="nowrap" gap="sm">
-                    <Image src={product.image || null} alt="" w={40} h={48} radius="sm" fit="cover" loading="lazy" fallbackSrc="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='68'%3E%3Crect width='100%25' height='100%25' fill='%23e6e3dc'/%3E%3C/svg%3E" />
+                    <Image src={productImages(product, "").images[0] || null} alt="" w={40} h={48} radius="sm" fit="cover" loading="lazy" fallbackSrc="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='68'%3E%3Crect width='100%25' height='100%25' fill='%23e6e3dc'/%3E%3C/svg%3E" />
                     <Stack gap={2} style={{
                           flex: 1,
                           minWidth: 0

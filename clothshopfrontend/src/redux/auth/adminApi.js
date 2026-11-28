@@ -20,7 +20,7 @@ export const adminApi = api.injectEndpoints({
     }),
     updateOrderStatus: builder.mutation({
       query: ({ orderId, ...body }) => ({ url: `/orders/${encodeURIComponent(orderId)}/status`, method: "PATCH", body }),
-      invalidatesTags: ["Orders", "Payments"],
+      invalidatesTags: ["Orders", "Payments", "Products"],
     }),
     getWorkspaceReviews: builder.query({
       query: (workspaceId) => `/reviews/workspace/${encodeURIComponent(workspaceId)}`,

@@ -17,6 +17,8 @@ const orderItemSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    color: { type: String, default: "" },
+    size: { type: String, default: "" },
 
     price: {
       type: Number,
@@ -59,6 +61,8 @@ const orderSchema = new mongoose.Schema(
       unique: true,
       required: true,
     },
+    checkoutRequestId: { type: String, default: undefined, unique: true, sparse: true },
+    stockReserved: { type: Boolean, default: false },
 
     user: {
       type: mongoose.Schema.Types.ObjectId,

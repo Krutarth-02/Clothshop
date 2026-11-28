@@ -1,5 +1,4 @@
 ﻿const User = require("../models/User");
-const cloudinary = require("../config/cloudinary");
 const { sendEmail } = require("../services/emailService");
 const bcrypt = require("bcryptjs");
 const {
@@ -582,95 +581,18 @@ const updateUserRole = async (req, res) => {
 };
 
 exports.updateProfilePicture = async (req, res) => {
-  let uploadedPublicId = null;
-
+  const uploadedFilename = req.file?.filename;
   try {
-    if (!req.file) {
-      return res.status(400).json({
-        success: false,
-        message: "Please select an image",
-      });
-    }
-
+    if (!req.file) return res.status(400).json({ success: false, message: "Please select an image" });
     const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
-    // Upload new image to Cloudinary
-    const uploadResult = await new Promise((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        {
-          folder: "clothshop/profile-pictures",
-          resource_type: "image",
-          transformation: [
-            {
-              width: 500,
-              height: 500,
-              crop: "limit",
-              quality: "auto",
-              fetch_format: "auto",
-            },
-          ],
-        },
-        (error, result) => {
-          if (error) {
-            return reject(error);
-          }
-
-          resolve(result);
-        },
-      );
-
-      stream.end(req.file.buffer);
-    });
-
-    uploadedPublicId = uploadResult.public_id;
-
-    const oldPublicId = user.profilePicture?.publicId;
-
-    // Save new image information
-    user.profilePicture = {
-      url: uploadResult.secure_url,
-      publicId: uploadResult.public_id,
-    };
-
+    // Cloudinary upload is intentionally disabled; Multer stores this image locally.
+    user.profilePicture = { url: `/uploads/${uploadedFilename}`, publicId: "" };
     await user.save();
-
-    // Delete previous image only after DB save succeeds
-    if (oldPublicId && oldPublicId !== uploadedPublicId) {
-      try {
-        await cloudinary.uploader.destroy(oldPublicId);
-      } catch (deleteError) {
-        console.error("Old profile picture deletion failed:", deleteError);
-      }
-    }
-
-    res.status(200).json({
-      success: true,
-      message: "Profile picture updated successfully",
-      data: {
-        profilePicture: user.profilePicture,
-      },
-    });
+    return res.status(200).json({ success: true, message: "Profile picture updated successfully", data: { profilePicture: user.profilePicture } });
   } catch (error) {
-    // Clean up newly uploaded image if DB update fails
-    if (uploadedPublicId) {
-      try {
-        await cloudinary.uploader.destroy(uploadedPublicId);
-      } catch (cleanupError) {
-        console.error("Image cleanup failed:", cleanupError);
-      }
-    }
-
-    res.status(500).json({
-      success: false,
-      message: "Profile picture upload failed",
-    });
+    return res.status(500).json({ success: false, message: "Profile picture upload failed" });
   }
 };
 
@@ -689,23 +611,12 @@ exports.removeProfilePicture = async (req, res) => {
       });
     }
 
-    const publicId = user.profilePicture?.publicId;
-
     user.profilePicture = {
       url: "",
       publicId: "",
     };
 
     await user.save();
-
-    // Delete Cloudinary image after DB update
-    if (publicId) {
-      try {
-        await cloudinary.uploader.destroy(publicId);
-      } catch (deleteError) {
-        console.error("Cloudinary deletion failed:", deleteError);
-      }
-    }
 
     res.status(200).json({
       success: true,

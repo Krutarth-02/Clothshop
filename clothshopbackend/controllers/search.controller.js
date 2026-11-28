@@ -65,7 +65,12 @@ exports.searchProductsController = async (req, res) => {
     const cacheKey = generateCacheKey(searchParams);
 
     // 1. CHECK REDIS
-    const cachedData = await getCache(cacheKey);
+    let cachedData = null;
+    try {
+      cachedData = await getCache(cacheKey);
+    } catch (error) {
+      console.warn("Search cache read failed; searching Elasticsearch:", error.message);
+    }
 
     if (cachedData) {
       return res.status(200).json({
@@ -91,7 +96,11 @@ exports.searchProductsController = async (req, res) => {
     };
 
     // 3. SAVE TO REDIS
-    await setCache(cacheKey, responseData, 60);
+    try {
+      await setCache(cacheKey, responseData, 60);
+    } catch (error) {
+      console.warn("Search cache write failed:", error.message);
+    }
 
     res.status(200).json({
       success: true,
