@@ -9,18 +9,22 @@ export const notificationApi = api.injectEndpoints({
       providesTags: ["Notifications"],
       keepUnusedDataFor: 0,
       async onCacheEntryAdded(_userId, { dispatch, cacheEntryRemoved }) {
-        const socket = io(new URL(apiBaseUrl, window.location.href).origin, {
+        const socketOrigin = import.meta.env.DEV
+          ? window.location.origin
+          : new URL(apiBaseUrl, window.location.href).origin;
+        const socket = io(socketOrigin, {
           withCredentials: true,
           autoConnect: false,
+          ...(import.meta.env.DEV ? { path: "/socket.io", transports: ["websocket"] } : {}),
         });
         const refresh = () => dispatch(api.util.invalidateTags(["Notifications"]));
         socket.on("connect", refresh);
-        socket.on("notification:new", refresh);
+        socket.on("newNotification", refresh);
         socket.connect();
 
         await cacheEntryRemoved;
         socket.off("connect", refresh);
-        socket.off("notification:new", refresh);
+        socket.off("newNotification", refresh);
         socket.disconnect();
       },
     }),

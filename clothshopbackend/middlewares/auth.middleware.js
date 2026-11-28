@@ -28,7 +28,7 @@ const authMiddleware = async (req, res, next) => {
       return res
         .status(401)
         .json({ message: "Session ended. Please sign in again." });
-    req.user = { userId: String(user._id) };
+    req.user = { userId: String(user._id), _id: user._id, role: user.role };
     next();
   } catch (error) {
     next(error);

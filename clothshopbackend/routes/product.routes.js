@@ -5,10 +5,16 @@ const checkWorkspaceAccess = require("../middlewares/workspace.middleware");
 const  authorizeRoles  = require("../middlewares/role.middleware");
 const {
   createProduct,
+  getAllProducts,
+  getProductById,
   getWorkspaceProducts,
   updateProduct,
   deleteProduct,
 } = require("../controllers/product.controller");
+
+router.get("/", getAllProducts);
+router.get("/search", getAllProducts);
+router.get("/:productId", getProductById);
 // Create product
 router.post(
   "/workspace/:workspaceId",

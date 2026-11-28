@@ -1,4 +1,4 @@
-const { default: Workspace } = require("../models/Workspace");
+const Workspace = require("../models/Workspace");
 
 // Create workspace
 const createWorkspace = async (req, res) => {

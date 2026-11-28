@@ -357,6 +357,79 @@ const SignupUser = async (req, res, next) => {
   }
 };
 
+const SignupAdmin = async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = body.password;
+    const phone = typeof body.phone === "string" ? body.phone.trim() : "";
+    if (!fullName || fullName.length > 200 || email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      typeof password !== "string" || password.length < 8 ||
+      Buffer.byteLength(password, "utf8") > 72 || phone.length > 100) {
+      return next(new BadRequestError("Enter a name, valid email, phone and password of 8 to 72 bytes."));
+    }
+    const existing = await User.findOne({ email }).collation({ locale: "en", strength: 2 });
+    if (existing) return next(new ForbiddenError("An account with this email already exists."));
+
+    const newAdmin = await User.create({
+      fullName,
+      email,
+      phone,
+      password: await bcrypt.hash(password, 10),
+      role: "admin",
+    });
+    return res.status(201).json({ message: "Admin account created successfully." });
+  } catch (error) {
+    if (error.code === 11000) return next(new ForbiddenError("An account with this email already exists."));
+    next(error);
+  }
+};
+
+const LoginSuperAdmin = async (req, res, next) => {
+  try {
+    const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+    const password = req.body?.password;
+    const configuredEmail = process.env.SUPERADMIN_EMAIL?.trim().toLowerCase();
+    if (!configuredEmail || typeof process.env.SUPERADMIN_PASSWORD !== "string") {
+      return next(new ServiceUnavailableError("Super admin sign-in is not configured."));
+    }
+    const submittedPasswordHash = crypto.createHash("sha256").update(String(password || "")).digest();
+    const configuredPasswordHash = crypto.createHash("sha256").update(process.env.SUPERADMIN_PASSWORD).digest();
+    if (typeof password !== "string" || email.toLowerCase() !== configuredEmail ||
+      !crypto.timingSafeEqual(submittedPasswordHash, configuredPasswordHash)) {
+      return next(new UnauthorizedError("Invalid super admin credentials."));
+    }
+
+    const user = await User.findOne({ email: configuredEmail })
+      .collation({ locale: "en", strength: 2 })
+      .select("+sessionVersion");
+    if (!user || user.role !== "superadmin" || user.status === "suspended" ||
+      !user.password || !(await bcrypt.compare(password, user.password))) {
+      return next(new UnauthorizedError("Invalid super admin credentials."));
+    }
+
+    const token = jwt.sign(
+      { userId: user._id, version: user.sessionVersion || 0 },
+      process.env.JWT_SECRET,
+      { expiresIn: "8h" },
+    );
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "None" : "Lax",
+      maxAge: 8 * 60 * 60 * 1000,
+    });
+    return res.status(200).json({
+      message: "Super admin sign-in successful.",
+      data: { _id: user._id, fullName: user.fullName, email: user.email, role: user.role },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const LogoutUser = async (req, res, next) => {
   try {
     res.clearCookie("token", {
@@ -373,5 +446,7 @@ const LogoutUser = async (req, res, next) => {
 module.exports = {
   LoginUser,
   SignupUser,
+  SignupAdmin,
+  LoginSuperAdmin,
   LogoutUser,
 };

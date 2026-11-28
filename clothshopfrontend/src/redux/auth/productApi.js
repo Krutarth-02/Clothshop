@@ -1,5 +1,7 @@
 import { api } from "../api/api";
 import { handleGetProductById } from "./product.dispacher";
+import "./cartApi";
+import "./wishlistApi";
 
 export const productApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -33,13 +35,20 @@ export const productApi = api.injectEndpoints({
         await handleGetProductById(arg, toolkitApi);
       },
     }),
+    getWorkspaceProducts: builder.query({
+      query: ({ workspaceId, page = 1, limit = 20 }) => ({
+        url: `/products/workspace/${encodeURIComponent(workspaceId)}`,
+        params: { page, limit },
+      }),
+      providesTags: ["Products"],
+    }),
     placeBuyNowOrder: builder.mutation({
       query: ({ productId, ...body }) => ({
         url: `/products/${encodeURIComponent(productId)}/orders`,
         method: "POST",
         body,
       }),
-      invalidatesTags: (_result, error) => error ? [] : ["Products", "Payments", "Notifications"],
+      invalidatesTags: (_result, error) => error ? [] : ["Products", "Payments", "Notifications", "Cart", "Wishlist"],
     }),
   }),
 });
@@ -48,5 +57,6 @@ export const {
   useGetProductsQuery,
   useSearchProductsInfiniteQuery,
   useGetProductByIdQuery,
+  useGetWorkspaceProductsQuery,
   usePlaceBuyNowOrderMutation,
 } = productApi;

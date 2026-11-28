@@ -3,7 +3,7 @@ import { Alert, Anchor, Button, Group, Paper, SimpleGrid, Stack, Text, Textarea,
 import { Check, Send } from "lucide-react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { useSendContactMessageMutation } from "../../redux/contact/contactApi";
+import { useSendContactMessageMutation } from "../../redux/auth/contactApi";
 
 const emptyForm = { name: "", email: "", subject: "", message: "" };
 

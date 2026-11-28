@@ -22,7 +22,7 @@ import {
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import CommonDrawer from "../common/CommonDrawer";
-import { useRespondToDeliveryMutation } from "../../redux/notifications/notificationApi";
+import { useRespondToDeliveryMutation } from "../../redux/auth/notificationApi";
 
 const relativeTime = (value) => {
   const elapsed = Math.max(0, Date.now() - new Date(value).getTime());

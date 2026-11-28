@@ -1,4 +1,4 @@
-const { Notification } = require("../models/Notification");
+const Notification = require("../models/Notification");
 // Get my notifications
 const getMyNotifications = async (req, res) => {
   try {
@@ -6,7 +6,7 @@ const getMyNotifications = async (req, res) => {
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
 
     const filter = {
-      recipient: req.user._id,
+      recipient: req.user.userId,
     };
 
     const [notifications, total, unreadCount] = await Promise.all([
@@ -26,6 +26,7 @@ const getMyNotifications = async (req, res) => {
 
     res.status(200).json({
       success: true,
+      data: notifications,
       notifications,
       unreadCount,
       pagination: {
@@ -48,7 +49,7 @@ const markAsRead = async (req, res) => {
     const notification = await Notification.findOneAndUpdate(
       {
         _id: req.params.id,
-        recipient: req.user._id,
+        recipient: req.user.userId,
       },
       {
         isRead: true,
@@ -79,7 +80,7 @@ const markAllAsRead = async (req, res) => {
   try {
     await Notification.updateMany(
       {
-        recipient: req.user._id,
+        recipient: req.user.userId,
         isRead: false,
       },
       {
@@ -104,7 +105,7 @@ const deleteNotification = async (req, res) => {
   try {
     const notification = await Notification.findOneAndDelete({
       _id: req.params.id,
-      recipient: req.user._id,
+      recipient: req.user.userId,
     });
 
     if (!notification) {

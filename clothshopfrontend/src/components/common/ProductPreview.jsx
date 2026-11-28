@@ -5,8 +5,10 @@ import { ChevronLeft, ChevronRight, Minus, Plus, ShoppingBag, Star, X, Zap } fro
 import { Link, useNavigate } from "react-router-dom";
 import { getSessionUserId } from "../../redux/api/baseQueryWithAuth";
 import { useGetProductByIdQuery } from "../../redux/auth/productApi";
+import { useAddToCartMutation } from "../../redux/auth/cartApi";
 import { productColor, productImages, productOptions } from "../product/productOptions";
 import CommonModal from "./Modal";
+import toast from "react-hot-toast";
 import WishlistButton from "./WishlistButton";
 import ErrorAlert from "./ErrorAlert";
 const accent = "#263c35";
@@ -21,6 +23,7 @@ const PreviewContent = ({
 }) => {
   const signedIn = Boolean(getSessionUserId());
   const navigate = useNavigate();
+  const [addToCart, { isLoading: addingToCart }] = useAddToCartMutation();
   const colours = productOptions(product.color),
     sizes = productOptions(product.size);
   const [chosenColour, setColour] = useState(colours[0] || "");
@@ -44,6 +47,14 @@ const PreviewContent = ({
     navigate("/checkout", {
       state: { purchase: { productId: product._id, color: colour, size, quantity, requestId: crypto.randomUUID() } },
     });
+  };
+  const addSelectionToCart = async () => {
+    try {
+      const result = await addToCart({ productId: product._id, quantity }).unwrap();
+      toast.success(result.message || "Added to your shopping bag.");
+    } catch (addError) {
+      toast.error(addError?.data?.message || "Unable to add this product to your bag.");
+    }
   };
   return <Box>
     <Box pos="relative" style={{
@@ -141,7 +152,9 @@ const PreviewContent = ({
           <ActionIcon variant="transparent" color="gray" size={27} disabled={!verified || !available || quantity >= product.stock} aria-label="Increase quantity" onClick={() => setQuantity(Math.min(product.stock, (Number(quantity) || 1) + 1))}><Plus size={13} /></ActionIcon>
         </Group>
         {signedIn ? (
-          <Button color={accent} autoContrast radius="md" size="sm" h={40} px={10} leftSection={<ShoppingBag size={15} />} style={{ flex: 1 }}>
+          <Button color={accent} autoContrast radius="md" size="sm" h={40} px={10} leftSection={<ShoppingBag size={15} />} style={{ flex: 1 }}
+            loading={addingToCart} disabled={!verified || !available || !Number.isInteger(quantity) || quantity < 1}
+            onClick={addSelectionToCart}>
             Add to Cart
           </Button>
         ) : (

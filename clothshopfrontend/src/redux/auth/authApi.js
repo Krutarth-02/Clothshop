@@ -10,12 +10,18 @@ export const authApi = api.injectEndpoints({
         body: userData,
       }),
     }),
+    registerAdmin: builder.mutation({
+      query: (userData) => ({ url: "/auth/admin/register", method: "POST", body: userData }),
+    }),
     login: builder.mutation({
       query: (userData) => ({
         url: "/auth/login",
         method: "POST",
         body: userData,
       }),
+    }),
+    loginSuperAdmin: builder.mutation({
+      query: (credentials) => ({ url: "/auth/superadmin/login", method: "POST", body: credentials }),
     }),
     getProfile: builder.query({
       providesTags: ["Profile"],
@@ -67,7 +73,9 @@ export const authApi = api.injectEndpoints({
 // Export hooks
 export const {
   useRegisterMutation,
+  useRegisterAdminMutation,
   useLoginMutation,
+  useLoginSuperAdminMutation,
   useGetProfileQuery,
   useGetPaymentsQuery,
   useUpdateProfileMutation,

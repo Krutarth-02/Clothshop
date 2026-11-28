@@ -1,5 +1,12 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { api } from "./api";
+import { api } from "./api/api";
+import "./auth/authApi";
+import "./auth/productApi";
+import "./auth/notificationApi";
+import "./auth/cartApi";
+import "./auth/wishlistApi";
+import "./auth/workspaceApi";
+import "./auth/superAdminApi";
 
 export const store = configureStore({
   reducer: {

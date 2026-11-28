@@ -4,7 +4,9 @@ import CommonDrawer from "../common/CommonDrawer";
 import UserAvatar from "../common/UserAvatar";
 import { useState } from "react";
 import { useGetProfileQuery, useLogoutMutation } from "../../redux/auth/authApi";
-import { useGetNotificationsQuery } from "../../redux/notifications/notificationApi";
+import { useGetNotificationsQuery } from "../../redux/auth/notificationApi";
+import { useGetCartQuery } from "../../redux/auth/cartApi";
+import { useGetWishlistQuery } from "../../redux/auth/wishlistApi";
 import { useMediaQuery } from "@mantine/hooks";
 import { Link, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -96,9 +98,11 @@ const GuestAccountButtons = ({ onNavigate }) => (
 );
 
 const Navbar = ({ colorScheme, toggleColorScheme }) => {
-  const cartCount = 0;
-  const wishlistCount = 0;
   const signedIn = Boolean(getSessionUserId());
+  const cartQuery = useGetCartQuery(undefined, { skip: !signedIn });
+  const wishlistQuery = useGetWishlistQuery(undefined, { skip: !signedIn });
+  const cartCount = cartQuery.currentData?.cart?.totalItems || 0;
+  const wishlistCount = wishlistQuery.currentData?.wishlist?.totalItems || 0;
   const {
     data: profile,
     isLoading: checkingAccount,

@@ -1,12 +1,12 @@
-import express from "express";
+const express = require("express");
 const router = express.Router();
-import { authMiddleware } from "../middlewares/auth.middleware";
-import { authorizeRoles } from "../middlewares/role.middleware";
-import {
+const authMiddleware = require("../middlewares/auth.middleware");
+const authorizeRoles = require("../middlewares/role.middleware");
+const {
   createWorkspace,
   getAllWorkspaces,
   getMyWorkspaces,
-} from "../controllers/workspace.controller";
+} = require("../controllers/workspace.controller");
 
 // Admin creates workspace
 router
@@ -18,4 +18,4 @@ router
   // Superadmin gets all workspaces
   .get("/", authMiddleware, authorizeRoles("superadmin"), getAllWorkspaces);
 
-export default router;
+module.exports = router;

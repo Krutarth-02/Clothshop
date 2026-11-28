@@ -25,6 +25,14 @@ const Profile = lazy(() => import("./pages/Profile/Profile"));
 const Wishlist = lazy(() => import("./pages/Wishlist/Wishlist"));
 const Contact = lazy(() => import("./pages/Contact/Contact"));
 const GuidancePage = lazy(() => import("./pages/Guidance/GuidancePage"));
+const AdminLogin = lazy(() => import("./pages/Admin/AdminLogin"));
+const AdminRegister = lazy(() => import("./pages/Admin/AdminRegister"));
+const AdminDashboard = lazy(() => import("./pages/Admin/AdminDashboard"));
+const WorkspaceDashboard = lazy(() => import("./pages/Admin/WorkspaceDashboard"));
+const AdminRoute = lazy(() => import("./routes/AdminRoute"));
+const SuperAdminLogin = lazy(() => import("./pages/Admin/SuperAdminLogin"));
+const SuperAdminRoute = lazy(() => import("./routes/SuperAdminRoute"));
+const SuperAdminDashboard = lazy(() => import("./pages/Admin/SuperAdminDashboard"));
 
 const collections = [
   { path: "/shop", collection: "all" },
@@ -60,6 +68,16 @@ export default function App() {
     <Toaster position="top-right" />
     <BrowserRouter>
       <Routes>
+        <Route path="/admin/login" element={<RouteScreen component={AdminLogin} />} />
+        <Route path="/admin/register" element={<RouteScreen component={AdminRegister} />} />
+        <Route path="/superadmin/login" element={<RouteScreen component={SuperAdminLogin} />} />
+        <Route element={<SuperAdminRoute />}>
+          <Route path="/superadmin" element={<RouteScreen component={SuperAdminDashboard} />} />
+        </Route>
+        <Route element={<AdminRoute />}>
+          <Route path="/admin" element={<RouteScreen component={AdminDashboard} />} />
+          <Route path="/admin/workspaces/:workspaceId" element={<RouteScreen component={WorkspaceDashboard} />} />
+        </Route>
         <Route element={<PublicRoute />}>
           <Route path="/login" element={<RouteScreen component={Login} />} />
           <Route path="/register" element={<RouteScreen component={Register} />} />

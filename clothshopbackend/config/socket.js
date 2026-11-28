@@ -7,7 +7,7 @@ let io;
 const initializeSocket = (server) => {
   io = new Server(server, {
     cors: {
-      origin: process.env.CLIENT_URL,
+      origin: process.env.CLIENT_URL || process.env.FRONTEND_URL || "http://localhost:5173",
       credentials: true,
     },
   });
@@ -25,9 +25,9 @@ const initializeSocket = (server) => {
 
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-      const user = await User.findById(decoded.id).select("_id role isActive");
+      const user = await User.findById(decoded.userId).select("_id role status +sessionVersion");
 
-      if (!user || !user.isActive) {
+      if (!user || user.status === "suspended" || (decoded.version || 0) !== (user.sessionVersion || 0)) {
         return next(new Error("User not authorized"));
       }
 

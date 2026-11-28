@@ -5,6 +5,7 @@ const connectDB = require("./config/db");
 const { initializeSocket } = require("./config/socket");
 const getFrontendOrigin = require("./config/frontendOrigin");
 const startNotificationCron = require("./cron/notificationCron");
+const seedSuperAdmin = require("./services/seedSuperAdmin");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const errorHandler = require("./middlewares/error.middleware");
@@ -37,6 +38,7 @@ const orderRoutes = require("./routes/order.routes");
 const paymentRoutes = require("./routes/payment.routes");
 const reviewRoutes = require("./routes/review.routes");
 const searchRoutes = require("./routes/search.routes");
+const workspaceRoutes = require("./routes/workspace.routes");
 
 app.use("/api/auth", authRoute);
 app.use("/api/products", productRoute);
@@ -51,12 +53,14 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/search", searchRoutes);
+app.use("/api/workspaces", workspaceRoutes);
 
 app.use(errorHandler);
 
 const port = process.env.PORT || 3000;
 async function startServer() {
   await connectDB();
+  await seedSuperAdmin();
   const httpServer = createServer(app);
   initializeSocket(httpServer);
   await startNotificationCron();

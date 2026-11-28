@@ -114,7 +114,7 @@ const createProduct = async (req, res) => {
 const getAllProducts = async (req, res) => {
   try {
     const {
-      search,
+      search: searchTerm,
       category,
       workspace,
       minPrice,
@@ -123,6 +123,7 @@ const getAllProducts = async (req, res) => {
       page = 1,
       limit = 12,
     } = req.query;
+    const search = searchTerm || req.query.keyword;
 
     const pageNumber = Math.max(1, Number(page) || 1);
     const pageLimit = Math.min(50, Math.max(1, Number(limit) || 12));
@@ -216,6 +217,8 @@ const getAllProducts = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      data: products,
+      count: products.length,
       totalProducts,
       currentPage: pageNumber,
       totalPages: Math.ceil(totalProducts / pageLimit),
@@ -232,7 +235,7 @@ const getAllProducts = async (req, res) => {
 // 3. GET SINGLE PRODUCT - PUBLIC
 const getProductById = async (req, res) => {
   try {
-    const { productId } = req.params;
+    const productId = req.params.productId || req.params.id;
 
     if (!mongoose.isValidObjectId(productId)) {
       return res.status(400).json({
@@ -257,6 +260,7 @@ const getProductById = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      data: product,
       product,
     });
   } catch (error) {
@@ -599,6 +603,8 @@ const updateProductStatus = async (req, res) => {
 
 module.exports = {
   createProduct,
+  getAllProducts,
+  getProductById,
   getWorkspaceProducts,
   updateProduct,
   deleteProduct,
