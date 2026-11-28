@@ -2,7 +2,7 @@ import { formatPrice } from "../product/productOptions";
 import { useState } from "react";
 import { ActionIcon, Anchor, Badge, Box, Button, Group, Image, NumberInput, Stack, Text, Title, Tooltip } from "@mantine/core";
 import { ChevronLeft, ChevronRight, Minus, Plus, ShoppingBag, Star, X, Zap } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { getSessionUserId } from "../../redux/api/baseQueryWithAuth";
 import { useGetProductByIdQuery } from "../../redux/auth/productApi";
 import { productColor, productImages, productOptions } from "../product/productOptions";
@@ -20,6 +20,7 @@ const PreviewContent = ({
   onRetry
 }) => {
   const signedIn = Boolean(getSessionUserId());
+  const navigate = useNavigate();
   const colours = productOptions(product.color),
     sizes = productOptions(product.size);
   const [chosenColour, setColour] = useState(colours[0] || "");
@@ -38,6 +39,12 @@ const PreviewContent = ({
   const validPrice = typeof product.price === "number" && Number.isFinite(product.price) && product.price >= 0;
   const onSale = validPrice && Number.isFinite(product.originalPrice) && product.originalPrice > product.price;
   const hasRating = Number.isFinite(product.rating) && product.rating >= 0 && product.rating <= 5;
+  const buyNow = () => {
+    onClose();
+    navigate("/checkout", {
+      state: { purchase: { productId: product._id, color: colour, size, quantity, requestId: crypto.randomUUID() } },
+    });
+  };
   return <Box>
     <Box pos="relative" style={{
       overflow: "hidden",
@@ -148,7 +155,9 @@ const PreviewContent = ({
       </Group>
       <Group justify="space-between" gap={8}>
         <Anchor component={Link} to={`/product/${product._id}`} onClick={onClose} size="11px" c="dimmed">Product details</Anchor>
-        {signedIn && <Button variant="subtle" color={accent} size="compact-xs" leftSection={<Zap size={12} />}>Buy Now</Button>}
+        {signedIn && <Button variant="subtle" color={accent} size="compact-xs" leftSection={<Zap size={12} />}
+          disabled={!verified || !available || !validPrice || !Number.isInteger(quantity) || quantity < 1 || quantity > Math.min(product.stock, 100)}
+          onClick={buyNow}>Buy Now</Button>}
       </Group>
     </Stack>
   </Box>;

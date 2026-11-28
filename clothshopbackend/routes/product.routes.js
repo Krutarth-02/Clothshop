@@ -5,6 +5,7 @@ const {
   getProducts,
   getProductById,
   searchProducts,
+  placeBuyNowOrder,
 } = require("../controllers/product.controller");
 // Get all products
 router
@@ -12,5 +13,6 @@ router
   .get("/search", searchProducts)
   // Get product by ID
   .get("/:_id", getProductById)
+  .post("/:_id/orders", authMiddleware, placeBuyNowOrder)
   .post("/search", authMiddleware, searchProducts);
 module.exports = router;

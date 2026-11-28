@@ -3,7 +3,7 @@ import WishlistButton from "../../components/common/WishlistButton";
 import { useState } from "react";
 import { Accordion, Anchor, Badge, Box, Breadcrumbs, Button, Container, Divider, Grid, Group, Image, NumberInput, Skeleton, Stack, Text, Title } from "@mantine/core";
 import { ArrowLeft, Check, ShoppingBag, Zap } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { getSessionUserId } from "../../redux/api/baseQueryWithAuth";
 import { useGetProductByIdQuery, useGetProductsQuery } from "../../redux/auth/productApi";
 import ProductGrid from "../../components/common/ProductGrid";
@@ -57,6 +57,7 @@ const ProductContent = ({
   product
 }) => {
   const signedIn = Boolean(getSessionUserId());
+  const navigate = useNavigate();
   const colors = productOptions(product.color),
     sizes = productOptions(product.size);
   const [chosenColor, setChosenColor] = useState(colors[0] || "");
@@ -70,6 +71,9 @@ const ProductContent = ({
   const size = sizes.includes(chosenSize) ? chosenSize : sizes[0] || "";
   const stockKnown = typeof product.stock === "number";
   const available = Number.isInteger(product.stock) && product.stock > 0;
+  const buyNow = () => navigate("/checkout", {
+    state: { purchase: { productId: product._id, color, size, quantity, requestId: crypto.randomUUID() } },
+  });
   return <Grid gutter={{
     base: 32,
     md: 56
@@ -184,7 +188,9 @@ const ProductContent = ({
                 <Button color="dark" radius={0} size="lg" fullWidth leftSection={<ShoppingBag size={18} />}>
                   Add to Cart
                 </Button>
-                <Button variant="outline" color="gray" radius={0} size="lg" fullWidth leftSection={<Zap size={18} />}>
+                <Button variant="outline" color="gray" radius={0} size="lg" fullWidth leftSection={<Zap size={18} />}
+                  disabled={!available || !Number.isInteger(quantity) || quantity < 1 || quantity > Math.min(product.stock, 100)}
+                  onClick={buyNow}>
                   Buy Now
                 </Button>
               </Stack>

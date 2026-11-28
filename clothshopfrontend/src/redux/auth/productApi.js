@@ -33,6 +33,14 @@ export const productApi = api.injectEndpoints({
         await handleGetProductById(arg, toolkitApi);
       },
     }),
+    placeBuyNowOrder: builder.mutation({
+      query: ({ productId, ...body }) => ({
+        url: `/products/${encodeURIComponent(productId)}/orders`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, error) => error ? [] : ["Products", "Payments", "Notifications"],
+    }),
   }),
 });
 
@@ -40,4 +48,5 @@ export const {
   useGetProductsQuery,
   useSearchProductsInfiniteQuery,
   useGetProductByIdQuery,
+  usePlaceBuyNowOrderMutation,
 } = productApi;

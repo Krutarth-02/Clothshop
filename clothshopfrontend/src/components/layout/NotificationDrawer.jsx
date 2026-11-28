@@ -1,14 +1,15 @@
-import { getSessionUserId } from "../../redux/api/baseQueryWithAuth";
 import ErrorAlert from "../common/ErrorAlert";
 import { useState } from "react";
 import {
   Anchor,
   Box,
   Button,
+  Group,
   Skeleton,
   Stack,
   Tabs,
   Text,
+  TextInput,
   ThemeIcon,
   Title,
   useComputedColorScheme,
@@ -19,10 +20,9 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import toast from "react-hot-toast";
 import CommonDrawer from "../common/CommonDrawer";
-import {
-  useGetNotificationsQuery,
-} from "../../redux/notifications/notificationApi";
+import { useRespondToDeliveryMutation } from "../../redux/notifications/notificationApi";
 
 const relativeTime = (value) => {
   const elapsed = Math.max(0, Date.now() - new Date(value).getTime());
@@ -36,19 +36,65 @@ const relativeTime = (value) => {
   return `${days} ${days === 1 ? "day" : "days"} ago`;
 };
 
-const NotificationDrawer = ({ open, handleClose }) => {
+const DeliveryActions = ({ notificationId }) => {
+  const [rescheduling, setRescheduling] = useState(false);
+  const [respond, { isLoading }] = useRespondToDeliveryMutation();
+
+  const submit = async (payload) => {
+    try {
+      const result = await respond({ notificationId, ...payload }).unwrap();
+      setRescheduling(false);
+      toast.success(result.message);
+    } catch (error) {
+      toast.error(error?.data?.message || "Unable to update your delivery. Try again.");
+    }
+  };
+
+  const reschedule = (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const start = new Date(`${form.get("startAt")}:00+05:30`);
+    const end = new Date(`${form.get("endAt")}:00+05:30`);
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start <= new Date() || end <= start) {
+      toast.error("Choose a future delivery slot that ends after it starts.");
+      return;
+    }
+    void submit({ action: "reschedule", startAt: start.toISOString(), endAt: end.toISOString() });
+  };
+
+  if (rescheduling) {
+    return (
+      <Stack component="form" gap="xs" mt="sm" onSubmit={reschedule}>
+        <TextInput name="startAt" type="datetime-local" label="Start time (IST)" size="xs" required disabled={isLoading} />
+        <TextInput name="endAt" type="datetime-local" label="End time (IST)" size="xs" required disabled={isLoading} />
+        <Group gap="xs">
+          <Button type="submit" size="compact-xs" loading={isLoading}>Save slot</Button>
+          <Button variant="subtle" size="compact-xs" disabled={isLoading} onClick={() => setRescheduling(false)}>Cancel</Button>
+        </Group>
+      </Stack>
+    );
+  }
+
+  return (
+    <Group gap="xs" mt="sm">
+      <Button size="compact-xs" loading={isLoading} onClick={() => submit({ action: "confirm" })}>
+        Yes, I’m available
+      </Button>
+      <Button size="compact-xs" variant="default" disabled={isLoading} onClick={() => setRescheduling(true)}>
+        Reschedule
+      </Button>
+    </Group>
+  );
+};
+
+const NotificationDrawer = ({ open, handleClose, signedIn, query }) => {
   const colorScheme = useComputedColorScheme("light");
   const [activeTab, setActiveTab] = useState("all");
-  const signedIn = Boolean(getSessionUserId());
-  const { data, isLoading, isFetching, error, refetch } =
-    useGetNotificationsQuery(undefined, {
-      skip: !open || !signedIn,
-      refetchOnMountOrArgChange: true,
-    });
+  const { currentData: data, isLoading, isFetching, error, refetch } = query;
   const notifications = data?.data || [];
   const filteredNotifications = notifications.filter((notification) =>
     activeTab === "all" ||
-    (activeTab === "read" ? Boolean(notification.readAt) : !notification.readAt),
+    (activeTab === "read" ? notification.isRead : !notification.isRead),
   );
 
   return (
@@ -79,7 +125,7 @@ const NotificationDrawer = ({ open, handleClose }) => {
           </Button>
         </Stack>
       ) : error ? (
-<ErrorAlert title="Notifications could not load" onRetry={refetch}>
+        <ErrorAlert title="Notifications could not load" onRetry={refetch}>
           <Text size="sm">Please try again when your connection is available.</Text>
         </ErrorAlert>
       ) : isLoading || (isFetching && !data) ? (
@@ -102,10 +148,10 @@ const NotificationDrawer = ({ open, handleClose }) => {
               const Icon =
                 notification.type === "offer"
                   ? Gift
-                  : notification.type === "order"
+                  : ["order", "delivery_reminder"].includes(notification.type)
                     ? ShoppingBag
                     : Bell;
-              const unread = !notification.readAt;
+              const unread = !notification.isRead;
               // Notification links must stay within the storefront.
               const safeLink =
                 /^\/(?!\/)/.test(notification.link || "") &&
@@ -163,6 +209,7 @@ const NotificationDrawer = ({ open, handleClose }) => {
                         {notification.message}
                       </Text>
                     )}
+                    {notification.canRespond && <DeliveryActions notificationId={notification._id} />}
                     {safeLink && (
                       <Anchor
                         component={Link}

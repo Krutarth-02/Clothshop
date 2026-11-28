@@ -1,5 +1,26 @@
 const mongoose = require("mongoose");
 
+const DeliverySchema = new mongoose.Schema(
+  {
+    startAt: { type: Date, required: true },
+    endAt: { type: Date, required: true },
+    nextReminderAt: {
+      type: Date,
+      default() { return this.startAt; },
+    },
+    availabilityStatus: {
+      type: String,
+      enum: ["awaiting_response", "available"],
+      default: "awaiting_response",
+    },
+    availabilityConfirmedAt: Date,
+    scheduleVersion: { type: Number, default: 1 },
+    reminderSequence: { type: Number, default: 0 },
+    confirmationNotifiedAt: Date,
+  },
+  { _id: false },
+);
+
 const PaymentSchema = new mongoose.Schema(
   {
     userId: {
@@ -39,7 +60,8 @@ const PaymentSchema = new mongoose.Schema(
     paidAt: { type: Date },
     discountAmount: { type: Number, min: 0, default: 0 },
     subtotal: { type: Number, min: 0 },
-    orderStatus: { type: String, enum: ["confirmed" ] },
+    orderStatus: { type: String, enum: ["confirmed", "cancelled", "delivered"] },
+    delivery: { type: DeliverySchema },
     requestId: { type: String },
     requestFingerprint: { type: String },
     shippingAddress: {
@@ -67,6 +89,8 @@ const PaymentSchema = new mongoose.Schema(
 );
 
 PaymentSchema.index({ userId: 1, createdAt: -1, _id: -1 });
+PaymentSchema.index({ orderStatus: 1, "delivery.availabilityStatus": 1, "delivery.nextReminderAt": 1 });
+PaymentSchema.index({ orderStatus: 1, "delivery.confirmationNotifiedAt": 1, "delivery.startAt": 1 });
 PaymentSchema.index({ userId: 1, requestId: 1 }, {
   name: "unique_checkout_request",
   unique: true,

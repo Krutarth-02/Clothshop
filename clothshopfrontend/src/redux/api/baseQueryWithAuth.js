@@ -23,8 +23,10 @@ export function storeSessionHints(user) {
   writeStorage("role", user.role);
 }
 
+export const apiBaseUrl = import.meta.env.VITE_BACKEND_API_URL || "http://localhost:3001/api";
+
 const baseQuery = fetchBaseQuery({
-  baseUrl: import.meta.env.VITE_BACKEND_API_URL || "http://localhost:3001/api",
+  baseUrl: apiBaseUrl,
   credentials: "include",
   timeout: 30000,
 });

@@ -3,9 +3,8 @@ import ActionMenu, { ActionMenuItems } from "../common/ActionMenu";
 import CommonDrawer from "../common/CommonDrawer";
 import UserAvatar from "../common/UserAvatar";
 import { useState } from "react";
-import { useSelector } from "react-redux";
 import { useGetProfileQuery, useLogoutMutation } from "../../redux/auth/authApi";
-import { notificationApi } from "../../redux/notifications/notificationApi";
+import { useGetNotificationsQuery } from "../../redux/notifications/notificationApi";
 import { useMediaQuery } from "@mantine/hooks";
 import { Link, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -85,8 +84,6 @@ const accountLinks = [
   },
 ];
 
-const selectNotifications = notificationApi.endpoints.getNotifications.select();
-
 const GuestAccountButtons = ({ onNavigate }) => (
   <Group gap={6} wrap="nowrap">
     <Button component={Link} to="/login" onClick={onNavigate} size="compact-sm" variant="default" h={36}>
@@ -125,8 +122,11 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const notifications = useSelector(selectNotifications);
-  const unreadCount = signedIn ? notifications.data?.data?.filter((item) => !item.readAt).length || 0 : 0;
+  const notifications = useGetNotificationsQuery(user?._id, {
+    skip: !user?._id,
+    pollingInterval: 60_000,
+  });
+  const unreadCount = notifications.currentData?.data?.filter((item) => !item.isRead).length || 0;
   const { pathname } = useLocation();
   const theme = useMantineTheme();
   const desktop = useMediaQuery(`(min-width: ${theme.breakpoints.xl})`);
@@ -363,6 +363,8 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
       <NotificationDrawer
         open={notificationsOpen}
         handleClose={() => setNotificationsOpen(false)}
+        signedIn={signedIn}
+        query={notifications}
       />
       <CommonDrawer
         open={menuOpen && !desktop}
