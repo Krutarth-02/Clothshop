@@ -28,7 +28,7 @@ router
   .post("/reset-password", resetPassword)
   .put("/update-profile", authMiddleware, updateProfile)
   .delete("/account", authMiddleware, apiLimiter, deleteAccount)
-  .patch("/change-password", changePassword)
+  .patch("/change-password", authMiddleware, changePassword)
   .post("/admins", authorizeRoles("superadmin"), createAdmin)
   .get("/", authorizeRoles("superadmin"), getAllUsers)
   .patch("/:userId/role", authorizeRoles("superadmin"), updateUserRole)

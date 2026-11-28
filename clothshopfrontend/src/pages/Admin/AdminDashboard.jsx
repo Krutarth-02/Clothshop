@@ -1,51 +1,78 @@
 import { createElement, useMemo, useState } from "react";
+import { useFormik } from "formik";
 import { Anchor, Badge, Button, Group, Image, Modal, Paper, ScrollArea, SimpleGrid, Stack, Table, Text, TextInput, Textarea, ThemeIcon, Title } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useDispatch } from "react-redux";
-import { Boxes, ChevronDown, CircleHelp, CreditCard, LayoutDashboard, LogOut, Menu, Package, Plus, Search, Settings, ShoppingBag, Star, Users, Warehouse } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Boxes, ChevronDown, CreditCard, LayoutDashboard, LogOut, Menu, Package, Plus, Search, ShieldCheck, ShoppingBag, Star, Store, UserRound, Users, Warehouse } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import ErrorAlert from "../../components/common/ErrorAlert";
 import LoadingState from "../../components/common/Loader";
 import { formatPrice } from "../../components/product/productOptions";
 import { useGetWorkspaceProductsQuery } from "../../redux/auth/productApi";
 import { useCreateWorkspaceMutation, useGetMyWorkspacesQuery } from "../../redux/auth/workspaceApi";
-import { useLogoutMutation } from "../../redux/auth/authApi";
+import { useGetProfileQuery, useLogoutMutation } from "../../redux/auth/authApi";
 import { api } from "../../redux/api/api";
 import { clearSessionHints } from "../../redux/api/baseQueryWithAuth";
 import "./adminDashboard.css";
+import AdminSection from "./AdminSection";
+import ActionMenu from "../../components/common/ActionMenu";
+import UserAvatar from "../../components/common/UserAvatar";
 
 const initialValues = { name: "", slug: "", description: "", logo: "" };
 const emptyProducts = [];
 const navItems = [
-  { label: "Dashboard", icon: LayoutDashboard, active: true },
-  { label: "Products", icon: ShoppingBag, href: "#products" },
-  { label: "Inventory", icon: Warehouse, href: "#inventory" },
-  { label: "Customers", icon: Users },
-  { label: "Reviews", icon: Star },
-  { label: "Payments", icon: CreditCard },
+  { label: "Dashboard", icon: LayoutDashboard, section: "dashboard" },
+  { label: "Products", icon: ShoppingBag, section: "products" },
+  { label: "Inventory", icon: Warehouse, section: "inventory" },
+  { label: "Orders", icon: Package, section: "orders" },
+  { label: "Customers", icon: Users, section: "customers" },
+  { label: "Reviews", icon: Star, section: "reviews" },
+  { label: "Payments", icon: CreditCard, section: "payments" },
 ];
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const { section: routeSection, workspaceId } = useParams();
+  const activeSection = routeSection || "dashboard";
   const dispatch = useDispatch();
-  const [values, setValues] = useState(initialValues);
-  const [error, setError] = useState("");
   const [opened, { open, close }] = useDisclosure(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { currentData, isLoading, isError, refetch } = useGetMyWorkspacesQuery();
   const [createWorkspace, { isLoading: isCreating }] = useCreateWorkspaceMutation();
   const [logout, { isLoading: isSigningOut }] = useLogoutMutation();
+  const { currentData: profileResponse } = useGetProfileQuery();
+  const admin = profileResponse?.data;
   const workspaces = currentData?.workspaces || currentData?.data || [];
-  const selectedWorkspace = workspaces[0];
+  const selectedWorkspace = workspaces.find((workspace) => workspace._id === workspaceId) || workspaces[0];
   const { currentData: productsResponse, isLoading: productsLoading, isError: productsError, refetch: refetchProducts } =
-    useGetWorkspaceProductsQuery({ workspaceId: selectedWorkspace?._id }, { skip: !selectedWorkspace?._id });
+    useGetWorkspaceProductsQuery({ workspaceId: selectedWorkspace?._id }, { skip: !selectedWorkspace?._id || activeSection !== "dashboard" });
   const products = productsResponse?.products || emptyProducts;
   const stockCount = useMemo(() => products.reduce((sum, product) => sum + (Number(product.stock) || 0), 0), [products]);
   const stockedProducts = useMemo(() => [...products].sort((a, b) => (Number(b.stock) || 0) - (Number(a.stock) || 0)).slice(0, 4), [products]);
   const recentProducts = products.slice(0, 5);
 
-  const update = (field) => (event) => setValues((current) => ({ ...current, [field]: event.currentTarget.value }));
+  const form = useFormik({
+    initialValues,
+    validate: (values) => {
+      const errors = {};
+      if (!values.name.trim()) errors.name = "Workspace name is required.";
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(values.slug.trim().toLowerCase())) errors.slug = "Use lowercase letters, numbers and hyphens.";
+      if (values.logo && !/^https?:\/\//i.test(values.logo)) errors.logo = "Enter a valid logo URL.";
+      return errors;
+    },
+    onSubmit: async (values, actions) => {
+      try {
+        const result = await createWorkspace({ ...values, slug: values.slug.trim().toLowerCase() }).unwrap();
+        actions.resetForm();
+        close();
+        toast.success("Workspace created.");
+        if (result.workspace?._id) navigate(`/admin/workspaces/${result.workspace._id}`);
+      } catch (requestError) {
+        actions.setStatus(requestError?.data?.message || "Unable to create the workspace.");
+      }
+    },
+  });
   const signOut = async () => {
     try { await logout().unwrap(); }
     catch (requestError) {
@@ -58,32 +85,16 @@ export default function AdminDashboard() {
     dispatch(api.util.resetApiState());
     navigate("/admin/login", { replace: true });
   };
-  const submit = async (event) => {
-    event.preventDefault();
-    setError("");
-    try {
-      const result = await createWorkspace({ ...values, slug: values.slug.trim().toLowerCase() }).unwrap();
-      setValues(initialValues);
-      close();
-      toast.success("Workspace created.");
-      if (result.workspace?._id) navigate(`/admin/workspaces/${result.workspace._id}`);
-    } catch (requestError) {
-      setError(requestError?.data?.message || "Unable to create the workspace.");
-    }
-  };
-
   return (
     <div className="admin-dashboard">
       <aside className={`admin-sidebar${sidebarOpen ? " is-open" : ""}`}>
         <Link to="/admin" className="admin-brand"><span className="admin-brand-mark"><Boxes size={19} /></span><span>clothshop</span></Link>
         <div className="admin-nav-label">GENERAL</div>
         <nav className="admin-nav" aria-label="Admin navigation">
-          {navItems.map(({ label, icon, active, href }) => <a key={label} href={href || "#"} onClick={(event) => { if (!href) event.preventDefault(); setSidebarOpen(false); }} className={`admin-nav-link${active ? " active" : ""}`}>{createElement(icon, { size: 18, strokeWidth: 1.8 })}<span>{label}</span>{label === "Reviews" && <span className="admin-nav-count">02</span>}</a>)}
+          {navItems.map(({ label, icon, section }) => <Link key={label} to={section === "dashboard" ? "/admin" : selectedWorkspace?._id ? `/admin/workspaces/${selectedWorkspace._id}/${section}` : `/admin/${section}`} onClick={() => setSidebarOpen(false)} className={`admin-nav-link${activeSection === section ? " active" : ""}`}>{createElement(icon, { size: 18, strokeWidth: 1.8 })}<span>{label}</span></Link>)}
         </nav>
         <div className="admin-nav-label account-label">ACCOUNT</div>
         <nav className="admin-nav" aria-label="Account navigation">
-          <a href="#settings" className="admin-nav-link"><Settings size={18} strokeWidth={1.8} /><span>Settings</span></a>
-          <a href="#help" className="admin-nav-link"><CircleHelp size={18} strokeWidth={1.8} /><span>Help</span></a>
           <button type="button" disabled={isSigningOut} className="admin-nav-link admin-logout" onClick={signOut}><LogOut size={18} strokeWidth={1.8} /><span>{isSigningOut ? "Signing out…" : "Sign out"}</span></button>
         </nav>
         <div className="admin-sidebar-foot">Store workspace · {selectedWorkspace?.name || "Overview"}</div>
@@ -93,16 +104,20 @@ export default function AdminDashboard() {
         <header className="admin-topbar">
           <Button className="admin-mobile-menu" variant="subtle" color="dark" onClick={() => setSidebarOpen((value) => !value)} aria-label="Toggle admin menu"><Menu size={20} /></Button>
           <div className="admin-search"><Search size={17} /><input aria-label="Search products" placeholder="Search products" onKeyDown={(event) => { if (event.key === "Enter") document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }} /></div>
-          <Group gap={10} className="admin-top-actions"><span className="admin-top-workspace">{selectedWorkspace?.name || "Admin workspace"}</span><span className="admin-avatar">{(selectedWorkspace?.name || "A").slice(0, 1).toUpperCase()}</span></Group>
+          <Group gap={10} className="admin-top-actions"><span className="admin-top-workspace">{selectedWorkspace?.name || "Admin workspace"}</span><ActionMenu label={admin?.fullName || "Administrator account"} radius="md" items={[
+            { label: "Personal information", icon: <UserRound size={16} />, to: "/admin/account/profile" },
+            { label: "Sign-in & security", icon: <ShieldCheck size={16} />, to: "/admin/account/security" },
+            { label: "Workspace settings", icon: <Store size={16} />, to: "/admin/account/workspaces" },
+          ]} target={<Button className="admin-account-trigger" variant="subtle" color="gray" aria-label="Open admin account menu" rightSection={<ChevronDown size={14} />}><UserAvatar user={admin} size={32} radius="xl" color="gray" variant="light" /></Button>} /><span className="admin-account-name">{admin?.fullName || "Admin"}</span></Group>
         </header>
 
         <div className="admin-content">
-          <div className="admin-heading-row">
+          {activeSection === "dashboard" && <div className="admin-heading-row">
             <div><Text className="admin-eyebrow">STORE ADMINISTRATION</Text><Title order={1} className="admin-heading">Welcome back{selectedWorkspace?.name ? `, ${selectedWorkspace.name}` : ""}!</Title><Text c="dimmed" size="sm">Here’s an overview of your store workspace.</Text></div>
             <Group gap="sm"><Button variant="default" rightSection={<ChevronDown size={15} />} className="admin-period">{workspaces.length ? `${workspaces.length} workspace${workspaces.length === 1 ? "" : "s"}` : "No workspaces"}</Button><Button color="dark" leftSection={<Plus size={16} />} onClick={open}>Create workspace</Button></Group>
-          </div>
+          </div>}
 
-          {isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <>
+          {activeSection !== "dashboard" ? <AdminSection section={activeSection} workspace={selectedWorkspace} workspaces={workspaces} onWorkspaceChange={(id) => navigate(`/admin/workspaces/${id}/${activeSection}`)} /> : isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <>
             {workspaces.length > 1 && <ScrollArea type="never" mb="md"><Group wrap="nowrap" gap="xs">{workspaces.map((workspace) => <Button key={workspace._id} component={Link} to={`/admin/workspaces/${workspace._id}`} variant="light" color="dark" size="xs">{workspace.name}</Button>)}</Group></ScrollArea>}
             <SimpleGrid cols={{ base: 1, xs: 2, xl: 4 }} spacing="md" className="admin-stat-grid">
               <StatCard label="Workspaces" value={workspaces.length} note="Store spaces you manage" tone="peach" icon={Boxes} />
@@ -141,15 +156,15 @@ export default function AdminDashboard() {
         </div>
       </main>
 
-      <Modal opened={opened} onClose={() => { close(); setError(""); }} title="Create a workspace" centered radius="lg">
-        <form onSubmit={submit}><Stack>
+      <Modal opened={opened} onClose={() => { close(); form.resetForm(); }} title="Create a workspace" centered radius="lg">
+        <form onSubmit={form.handleSubmit}><Stack>
           <Text size="sm" c="dimmed">Create a workspace to organize products for your store.</Text>
-          <TextInput label="Workspace name" required maxLength={100} value={values.name} onChange={update("name")} />
-          <TextInput label="Workspace address" description="Use lowercase letters, numbers and hyphens." required maxLength={80} value={values.slug} onChange={update("slug")} />
-          <Textarea label="Description" maxLength={500} autosize minRows={2} value={values.description} onChange={update("description")} />
-          <TextInput label="Logo URL" type="url" value={values.logo} onChange={update("logo")} />
-          {error && <ErrorAlert message={error} />}
-          <Button type="submit" color="dark" loading={isCreating}>Create workspace</Button>
+          <TextInput label="Workspace name" required maxLength={100} {...form.getFieldProps("name")} error={form.touched.name && form.errors.name} />
+          <TextInput label="Workspace address" description="Use lowercase letters, numbers and hyphens." required maxLength={80} {...form.getFieldProps("slug")} error={form.touched.slug && form.errors.slug} />
+          <Textarea label="Description" maxLength={500} autosize minRows={2} {...form.getFieldProps("description")} />
+          <TextInput label="Logo URL" type="url" {...form.getFieldProps("logo")} error={form.touched.logo && form.errors.logo} />
+          {form.status && <ErrorAlert message={form.status} />}
+          <Button type="submit" color="dark" loading={isCreating || form.isSubmitting}>Create workspace</Button>
         </Stack></form>
       </Modal>
     </div>

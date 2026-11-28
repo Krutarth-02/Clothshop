@@ -3,9 +3,15 @@ import { Heart } from "lucide-react";
 import { getSessionUserId } from "../../redux/api/baseQueryWithAuth";
 import { useAddToWishlistMutation, useGetWishlistQuery, useRemoveFromWishlistMutation } from "../../redux/auth/wishlistApi";
 import toast from "react-hot-toast";
+import { useNavigate } from "react-router-dom";
 
 const WishlistButton = ({ product, ...props }) => {
-  if (!getSessionUserId()) return null;
+  const navigate = useNavigate();
+  if (!getSessionUserId()) return <ActionIcon variant="default" radius="xl" size={40} color="gray"
+    aria-label={`Sign in to save ${product?.name || "product"} to your wishlist`}
+    onClick={(event) => { event.stopPropagation(); navigate("/login", { state: { productId: product?._id } }); }} {...props}>
+    <Heart size={19} fill="none" />
+  </ActionIcon>;
 
   return <AuthenticatedWishlistButton product={product} {...props} />;
 };

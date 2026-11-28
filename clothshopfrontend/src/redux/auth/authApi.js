@@ -40,6 +40,9 @@ export const authApi = api.injectEndpoints({
         await handleUpdateProfile(arg, toolkitApi);
       },
     }),
+    changePassword: builder.mutation({
+      query: (body) => ({ url: "/user/change-password", method: "PATCH", body }),
+    }),
     deleteAccount: builder.mutation({
       query: (body) => ({ url: "/user/account", method: "DELETE", body }),
     }),
@@ -79,6 +82,7 @@ export const {
   useGetProfileQuery,
   useGetPaymentsQuery,
   useUpdateProfileMutation,
+  useChangePasswordMutation,
   useDeleteAccountMutation,
   useLogoutMutation,
   useForgotPasswordMutation,

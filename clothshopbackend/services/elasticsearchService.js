@@ -115,7 +115,7 @@ exports.indexProduct = async (product) => {
       description: product.description || "",
       price: product.price,
       stock: product.stock,
-      images: product.images || [],
+      images: product.image ? [product.image] : [],
 
       category: product.category ? product.category.toString() : "",
 

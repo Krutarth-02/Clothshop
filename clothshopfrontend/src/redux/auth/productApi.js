@@ -36,9 +36,9 @@ export const productApi = api.injectEndpoints({
       },
     }),
     getWorkspaceProducts: builder.query({
-      query: ({ workspaceId, page = 1, limit = 20 }) => ({
+      query: ({ workspaceId, page = 1, limit = 50, search }) => ({
         url: `/products/workspace/${encodeURIComponent(workspaceId)}`,
-        params: { page, limit },
+        params: { page, limit, ...(search ? { search } : {}) },
       }),
       providesTags: ["Products"],
     }),

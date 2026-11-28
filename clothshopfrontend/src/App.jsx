@@ -28,6 +28,7 @@ const GuidancePage = lazy(() => import("./pages/Guidance/GuidancePage"));
 const AdminLogin = lazy(() => import("./pages/Admin/AdminLogin"));
 const AdminRegister = lazy(() => import("./pages/Admin/AdminRegister"));
 const AdminDashboard = lazy(() => import("./pages/Admin/AdminDashboard"));
+const AdminAccountSettings = lazy(() => import("./pages/Admin/AdminAccountSettings"));
 const WorkspaceDashboard = lazy(() => import("./pages/Admin/WorkspaceDashboard"));
 const AdminRoute = lazy(() => import("./routes/AdminRoute"));
 const SuperAdminLogin = lazy(() => import("./pages/Admin/SuperAdminLogin"));
@@ -76,7 +77,11 @@ export default function App() {
         </Route>
         <Route element={<AdminRoute />}>
           <Route path="/admin" element={<RouteScreen component={AdminDashboard} />} />
+          <Route path="/admin/account" element={<RouteScreen component={AdminAccountSettings} />} />
+          <Route path="/admin/account/:section" element={<RouteScreen component={AdminAccountSettings} />} />
+          <Route path="/admin/:section" element={<RouteScreen component={AdminDashboard} />} />
           <Route path="/admin/workspaces/:workspaceId" element={<RouteScreen component={WorkspaceDashboard} />} />
+          <Route path="/admin/workspaces/:workspaceId/:section" element={<RouteScreen component={AdminDashboard} />} />
         </Route>
         <Route element={<PublicRoute />}>
           <Route path="/login" element={<RouteScreen component={Login} />} />

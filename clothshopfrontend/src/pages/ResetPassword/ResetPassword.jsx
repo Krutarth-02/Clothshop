@@ -4,7 +4,7 @@ import {
   AuthBackLink,
   RecoveryPrompt,
 } from "../../components/common/AuthControls";
-import { useState } from "react";
+import { useFormik } from "formik";
 import { Stack } from "@mantine/core";
 import { useNavigate, useLocation } from "react-router-dom";
 import { toast } from "react-hot-toast";
@@ -14,7 +14,6 @@ import { useResetPasswordMutation } from "../../redux/auth/authApi";
 import AuthLayout from "../../components/common/AuthLayout";
 
 const ResetPassword = () => {
-  const [password, setNewPassword] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
   const email = location.state?.email;
@@ -22,12 +21,10 @@ const ResetPassword = () => {
 
   const [resetpassword, { isLoading }] = useResetPasswordMutation();
 
-  const handleSubmit = async () => {
-    if (!password) {
-      toast.error("Password is required");
-      return;
-    }
-
+  const formik = useFormik({
+    initialValues: { password: "" },
+    validate: (values) => values.password.length < 8 ? { password: "Use at least 8 characters." } : {},
+    onSubmit: async ({ password }) => {
     try {
       const res = await resetpassword({
         email,
@@ -36,13 +33,12 @@ const ResetPassword = () => {
 
       toast.success(res.message);
 
-      setNewPassword("");
-
       navigate("/login");
     } catch (error) {
       toast.error(error?.data?.message || "Failed to reset password");
     }
-  };
+    },
+  });
 
   if (!email || !verified) {
     return (
@@ -60,12 +56,7 @@ const ResetPassword = () => {
       title="Set a new password."
       description="Choose a new password to finish recovering your HIFASHOPNHUB account."
     >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (password && !isLoading) handleSubmit();
-        }}
-      >
+      <form onSubmit={formik.handleSubmit}>
         <Stack gap={20}>
           <AuthField
             password
@@ -74,14 +65,14 @@ const ResetPassword = () => {
             required
             minLength={8}
             maxLength={72}
-            value={password}
-            onChange={(event) => setNewPassword(event.currentTarget.value)}
+            formik={formik}
+            name="password"
             icon={<Lock size={18} color="#999" />}
           />
 
           <AuthSubmit
-            disabled={!password}
-            variant={!password ? "light" : "filled"}
+            disabled={!formik.values.password || isLoading}
+            variant={!formik.values.password ? "light" : "filled"}
 
             loading={isLoading}
           >

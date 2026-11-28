@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useFormik } from "formik";
 import { Alert, Anchor, Button, Group, NumberInput, Select, Stack, Table, Text } from "@mantine/core";
 import { Link } from "react-router-dom";
 import { Ruler } from "lucide-react";
@@ -9,20 +10,15 @@ const number = (value) => Number(value.toFixed(1)).toString();
 
 const SizeGuide = ({ product, onSelect }) => {
   const [opened, setOpened] = useState(false);
-  const [unit, setUnit] = useState("cm");
-  const [chest, setChest] = useState("");
-  const [fit, setFit] = useState("regular");
   const [result, setResult] = useState(null);
-  const [error, setError] = useState("");
   const { rows, sample } = getSizeChart(product);
-  const clearResult = () => { setResult(null); setError(""); };
-  const submit = (event) => {
-    event.preventDefault();
-    const suggestion = suggestSize(rows, typeof chest === "number" ? chest : NaN, unit, fit);
-    if (!suggestion) { setResult(null); setError("Enter a chest measurement greater than zero."); return; }
-    setError("");
-    setResult(suggestion);
-  };
+  const formik = useFormik({
+    initialValues: { unit: "cm", chest: "", fit: "regular" },
+    validate: (values) => Number(values.chest) > 0 ? {} : { chest: "Enter a chest measurement greater than zero." },
+    onSubmit: (values) => setResult(suggestSize(rows, typeof values.chest === "number" ? values.chest : NaN, values.unit, values.fit)),
+  });
+  const { unit, chest, fit } = formik.values;
+  const clearResult = () => setResult(null);
   const display = (cm) => number(unit === "in" ? cm / 2.54 : cm);
 
   return <>
@@ -37,18 +33,18 @@ const SizeGuide = ({ product, onSelect }) => {
           <Alert color="gray">{sample ? "Sample chart only; these are not verified measurements for this product. " : "Product chart shows the finished garment chest circumference. "}Measure around the fullest part of your chest, keeping the tape level. Enter your body measurement, not a garment measurement.</Alert>
           <Group gap="xs" wrap="nowrap"><Text fw={500}>Unit</Text><Select aria-label="Measurement unit" value={unit} data={[{ value: "cm", label: "cm" }, { value: "in", label: "in" }]} allowDeselect={false} w={85} onChange={(next) => {
             if (!next || next === unit) return;
-            setChest(typeof chest === "number" ? Number((next === "in" ? chest / 2.54 : chest * 2.54).toFixed(4)) : "");
-            setUnit(next); clearResult();
+            formik.setFieldValue("chest", typeof chest === "number" ? Number((next === "in" ? chest / 2.54 : chest * 2.54).toFixed(4)) : "");
+            formik.setFieldValue("unit", next); clearResult();
           }} /></Group>
           <Table withRowBorders verticalSpacing="sm">
             <Table.Thead><Table.Tr><Table.Th>Size</Table.Th><Table.Th>Garment chest ({unit})</Table.Th></Table.Tr></Table.Thead>
             <Table.Tbody>{rows.map((row) => <Table.Tr key={row.size} bg={result?.match?.size === row.size ? "var(--mantine-color-default-hover)" : undefined}><Table.Td fw={result?.match?.size === row.size ? 700 : 400}>{row.size}</Table.Td><Table.Td>{display(row.chestCm)}</Table.Td></Table.Tr>)}</Table.Tbody>
           </Table>
-          <form onSubmit={submit}>
+          <form onSubmit={formik.handleSubmit}>
             <Stack gap="md">
               <Text fw={700} size="xl">Find my size</Text>
-              <NumberInput label={`Chest (${unit})`} size="md" value={chest} onChange={(value) => { setChest(value); clearResult(); }} min={0} allowNegative={false} decimalScale={2} error={error} />
-              <Select label="Preferred fit" size="md" value={fit} allowDeselect={false} data={[{ value: "slim", label: "Slim" }, { value: "regular", label: "Regular" }, { value: "relaxed", label: "Relaxed" }]} onChange={(value) => { if (value) setFit(value); clearResult(); }} />
+              <NumberInput label={`Chest (${unit})`} size="md" value={chest} onChange={(value) => { formik.setFieldValue("chest", value); clearResult(); }} onBlur={() => formik.setFieldTouched("chest", true)} min={0} allowNegative={false} decimalScale={2} error={formik.touched.chest && formik.errors.chest} />
+              <Select label="Preferred fit" size="md" value={fit} allowDeselect={false} data={[{ value: "slim", label: "Slim" }, { value: "regular", label: "Regular" }, { value: "relaxed", label: "Relaxed" }]} onChange={(value) => { if (value) formik.setFieldValue("fit", value); clearResult(); }} />
               <Button type="submit" color="dark" size="md" mt="sm" style={{ alignSelf: "flex-start" }}>Suggest size</Button>
               <div aria-live="polite" aria-atomic="true">
                 {result && (result.match ? <Alert color={sample ? "gray" : "teal"} title={`${sample ? "Estimated size" : "Suggested size"}: ${result.match.size}`}>

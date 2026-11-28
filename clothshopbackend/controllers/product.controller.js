@@ -32,7 +32,7 @@ const syncProduct = async (productId) => {
 // 1. CREATE PRODUCT - ADMIN
 const createProduct = async (req, res) => {
   try {
-    const { name, description, price, stock, category, images, workspace } =
+    const { name, description, price, stock, category, images, image, workspace } =
       req.body;
 
     if (
@@ -40,7 +40,8 @@ const createProduct = async (req, res) => {
       !description ||
       price == null ||
       stock == null ||
-      !category ||
+      typeof category !== "string" ||
+      !category.trim() ||
       !workspace
     ) {
       return res.status(400).json({
@@ -49,13 +50,10 @@ const createProduct = async (req, res) => {
       });
     }
 
-    if (
-      !mongoose.isValidObjectId(workspace) ||
-      !mongoose.isValidObjectId(category)
-    ) {
+    if (!mongoose.isValidObjectId(workspace)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid workspace or category ID",
+        message: "Invalid workspace ID",
       });
     }
 
@@ -90,7 +88,8 @@ const createProduct = async (req, res) => {
       price: Number(price),
       stock: Number(stock),
       category,
-      images: Array.isArray(images) ? images : [],
+      image: typeof image === "string" ? image.trim() : Array.isArray(images) ? String(images[0] || "").trim() : "",
+      isActive: true,
       workspace: workspaceData._id,
       createdBy: req.user._id,
     });
@@ -129,16 +128,10 @@ const getAllProducts = async (req, res) => {
     const pageLimit = Math.min(50, Math.max(1, Number(limit) || 12));
 
     const filter = {
-      isActive: true,
+      isActive: { $ne: false },
     };
 
     if (category) {
-      if (!mongoose.isValidObjectId(category)) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid category ID",
-        });
-      }
       filter.category = category;
     }
 
@@ -209,7 +202,6 @@ const getAllProducts = async (req, res) => {
     const totalProducts = await Product.countDocuments(filter);
 
     products = await Product.find(filter)
-      .populate("category", "name")
       .populate("workspace", "name slug logo")
       .sort(sortBy)
       .skip((pageNumber - 1) * pageLimit)
@@ -246,9 +238,8 @@ const getProductById = async (req, res) => {
 
     const product = await Product.findOne({
       _id: productId,
-      isActive: true,
+      isActive: { $ne: false },
     })
-      .populate("category", "name")
       .populate("workspace", "name slug logo status");
 
     if (!product || product.workspace?.status !== "active") {
@@ -301,6 +292,7 @@ const getWorkspaceProducts = async (req, res) => {
 
     const filter = {
       workspace: workspaceId,
+      isActive: { $ne: false },
     };
 
     if (search?.trim()) {
@@ -312,7 +304,6 @@ const getWorkspaceProducts = async (req, res) => {
 
     const [products, totalProducts] = await Promise.all([
       Product.find(filter)
-        .populate("category", "name")
         .sort({ createdAt: -1 })
         .skip((pageNumber - 1) * pageLimit)
         .limit(pageLimit),
@@ -352,6 +343,7 @@ const updateProduct = async (req, res) => {
       "price",
       "stock",
       "category",
+      "image",
       "images",
     ];
 
@@ -395,18 +387,24 @@ const updateProduct = async (req, res) => {
       }
     }
 
-    if (updates.category && !mongoose.isValidObjectId(updates.category)) {
+    if (updates.category !== undefined && (typeof updates.category !== "string" || !updates.category.trim())) {
       return res.status(400).json({
         success: false,
-        message: "Invalid category ID",
+        message: "Category is required",
       });
     }
+
+    if (updates.category !== undefined) updates.category = updates.category.trim();
 
     if (updates.images !== undefined && !Array.isArray(updates.images)) {
       return res.status(400).json({
         success: false,
         message: "Images must be an array",
       });
+    }
+    if (updates.images !== undefined) {
+      updates.image = String(updates.images[0] || "").trim();
+      delete updates.images;
     }
 
     const product = await Product.findById(productId);
@@ -530,7 +528,6 @@ const getAllProductsSuperAdmin = async (req, res) => {
     const [products, totalProducts] = await Promise.all([
       Product.find(filter)
         .populate("workspace", "name slug status owner")
-        .populate("category", "name")
         .populate("createdBy", "fullName email")
         .sort({ createdAt: -1 })
         .skip((pageNumber - 1) * pageLimit)

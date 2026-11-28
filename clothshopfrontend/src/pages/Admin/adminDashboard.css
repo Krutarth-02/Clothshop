@@ -40,6 +40,9 @@
 .admin-search:focus-within { border-color: #d9dbe0; background: white; }
 .admin-search input { width: 100%; border: 0; outline: 0; color: #25262b; background: transparent; font: inherit; font-size: 12px; }
 .admin-top-actions { color: #45464b; }
+.admin-account-trigger { display: inline-flex; min-height: 38px; gap: 7px; padding: 2px 7px; border-radius: 24px; }
+.admin-account-trigger .mantine-Button-section { margin-inline: 0; }
+.admin-account-name { max-width: 150px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .admin-top-workspace { max-width: 240px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .admin-avatar { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid #e8e8ec; border-radius: 50%; color: white; background: #626f68; font-size: 13px; font-weight: 650; }
 .admin-mobile-menu { display: none; }
@@ -118,6 +121,7 @@
 @media (max-width: 560px) {
   .admin-topbar { gap: 2px; padding: 0 9px; }
   .admin-top-workspace { display: none; }
+  .admin-account-name { display: none; }
   .admin-heading-row { align-items: flex-start; flex-direction: column; }
   .admin-heading-row > .mantine-Group-root { width: 100%; }
   .admin-heading-row > .mantine-Group-root .mantine-Button-root:last-child { margin-left: auto; }

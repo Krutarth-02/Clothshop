@@ -3,7 +3,7 @@ import {
   AuthBackLink,
   RecoveryPrompt,
 } from "../../components/common/AuthControls";
-import { useState } from "react";
+import { useFormik } from "formik";
 import { Text, Stack, PinInput } from "@mantine/core";
 import { useNavigate, useLocation } from "react-router-dom";
 import { toast } from "react-hot-toast";
@@ -12,13 +12,15 @@ import { useVerifyOtpMutation } from "../../redux/auth/authApi";
 import AuthLayout from "../../components/common/AuthLayout";
 
 const VerifyOtp = () => {
-  const [otp, setOtp] = useState("");
   const location = useLocation();
   const email = location.state?.email;
   const [verify, { isLoading }] = useVerifyOtpMutation();
   const navigate = useNavigate();
 
-  const handleSubmit = async () => {
+  const formik = useFormik({
+    initialValues: { otp: "" },
+    validate: (values) => values.otp.length === 6 ? {} : { otp: "Enter the six-digit code." },
+    onSubmit: async ({ otp }) => {
     try {
       const res = await verify({ email, otp }).unwrap();
       toast.success(res.message);
@@ -26,7 +28,8 @@ const VerifyOtp = () => {
     } catch {
       toast.error("Failed to verify OTP");
     }
-  };
+    },
+  });
 
   if (!email) {
     return (
@@ -44,17 +47,13 @@ const VerifyOtp = () => {
       title="Check your inbox."
       description="Enter the six-digit code sent to your email to continue resetting your password."
     >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (otp.length === 6 && !isLoading) handleSubmit();
-        }}
-      >
+      <form onSubmit={formik.handleSubmit}>
         <Stack gap={30} align="center">
           <PinInput
             length={6}
-            value={otp}
-            onChange={setOtp}
+            value={formik.values.otp}
+            onChange={(otp) => formik.setFieldValue("otp", otp)}
+            onBlur={() => formik.setFieldTouched("otp", true)}
             size="md"
             ariaLabel="Verification code"
             getInputProps={(index) => ({
@@ -78,8 +77,8 @@ const VerifyOtp = () => {
 
           <AuthSubmit
             loading={isLoading}
-            disabled={otp.length !== 6}
-            variant={otp.length !== 6 ? "light" : "filled"}
+            disabled={formik.values.otp.length !== 6 || isLoading}
+            variant={formik.values.otp.length !== 6 ? "light" : "filled"}
           >
             Verify Code
           </AuthSubmit>

@@ -75,7 +75,7 @@ const createOrder = async (req, res) => {
     const products = await Product.find({
       _id: { $in: productIds },
       workspace: workspaceId,
-      isActive: true,
+      isActive: { $ne: false },
     });
 
     const productMap = new Map(
@@ -115,7 +115,7 @@ const createOrder = async (req, res) => {
       orderItems.push({
         product: product._id,
         productName: product.name,
-        productImage: product.images?.[0] || "",
+        productImage: product.image || "",
         price: product.price,
         quantity: item.quantity,
         subtotal: product.price * item.quantity,

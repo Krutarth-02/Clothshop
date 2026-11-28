@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useFormik } from "formik";
 import { GoogleLogin, useGoogleOAuth } from "@react-oauth/google";
 import { FaFacebook } from "react-icons/fa";
 import { FcGoogle } from "react-icons/fc";
@@ -209,7 +210,6 @@ export function SocialSignIn({ busy = false, onSignIn }) {
   const [facebookError, setFacebookError] = useState("");
   const [message, setMessage] = useState("");
   const [linkRequest, setLinkRequest] = useState(null);
-  const [accountPassword, setAccountPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const pending = busy || submitting;
   useEffect(() => {
@@ -226,14 +226,19 @@ export function SocialSignIn({ busy = false, onSignIn }) {
     try {
       await onSignIn({ ...request, ...(password ? { accountPassword: password } : {}) });
       setLinkRequest(null);
-      setAccountPassword("");
+      passwordForm.resetForm();
     } catch (error) {
       if (error?.data?.code === "ACCOUNT_LINK_REQUIRED") {
         setLinkRequest(request);
-        setAccountPassword("");
+        passwordForm.resetForm();
       } else setMessage(error?.data?.message || error?.message || "Social sign-in failed. Please try again.");
     } finally { setSubmitting(false); }
   };
+  const passwordForm = useFormik({
+    initialValues: { password: "" },
+    validate: (values) => values.password ? {} : { password: "Enter your account password." },
+    onSubmit: ({ password }) => linkRequest && signIn(linkRequest, password),
+  });
   const facebookLogin = () => {
     if (!facebookReady || pending) return;
     setMessage("");
@@ -269,16 +274,16 @@ export function SocialSignIn({ busy = false, onSignIn }) {
       }}>Retry Facebook</Button></>}
     </Stack>
     <CommonModal opened={Boolean(linkRequest)} busy={pending} title="Connect your account" onClose={() => {
-      setLinkRequest(null); setAccountPassword(""); setMessage("");
+      setLinkRequest(null); passwordForm.resetForm(); setMessage("");
     }}>
-      <form onSubmit={event => { event.preventDefault(); if (linkRequest && accountPassword) void signIn(linkRequest, accountPassword); }}>
+      <form onSubmit={passwordForm.handleSubmit}>
         <Stack>
           <Text size="sm">Confirm your existing account password to connect this sign-in method.</Text>
           <ErrorAlert message={message} />
           <PasswordInput label="Account password" autoComplete="current-password" required maxLength={72}
-            value={accountPassword} disabled={pending} onChange={event => setAccountPassword(event.currentTarget.value)} />
+            {...passwordForm.getFieldProps("password")} error={passwordForm.touched.password && passwordForm.errors.password} disabled={pending} />
           <Anchor component={Link} to="/forgot-password" size="sm">Forgot password?</Anchor>
-          <Button type="submit" color="dark" loading={pending} disabled={!accountPassword}>Connect and sign in</Button>
+          <Button type="submit" color="dark" loading={pending || passwordForm.isSubmitting} disabled={!passwordForm.values.password}>Connect and sign in</Button>
         </Stack>
       </form>
     </CommonModal>

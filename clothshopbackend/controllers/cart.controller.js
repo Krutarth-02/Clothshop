@@ -8,7 +8,7 @@ const getCart = async (req, res) => {
       user: req.user._id,
     }).populate({
       path: "items.product",
-      select: "name price images stock isActive workspace",
+      select: "name price image images stock isActive workspace category",
     });
 
     if (!cart) {
@@ -72,7 +72,7 @@ const addToCart = async (req, res) => {
     // Verify product
     const product = await Product.findOne({
       _id: productId,
-      isActive: true,
+      isActive: { $ne: false },
       stock: { $gt: 0 },
     });
 
@@ -152,7 +152,7 @@ const updateCartQuantity = async (req, res) => {
 
     const product = await Product.findOne({
       _id: productId,
-      isActive: true,
+      isActive: { $ne: false },
       stock: { $gte: quantity },
     });
 

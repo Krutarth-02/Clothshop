@@ -5,10 +5,10 @@ const Product = require("../models/Product");
 const getWishlist = async (req, res) => {
   try {
     const wishlist = await Wishlist.findOne({
-      user: req.user._id,
+      userId: req.user._id,
     }).populate({
       path: "products",
-      select: "name price images stock isActive workspace",
+      select: "name price image images stock isActive workspace category",
     });
 
     const products = (wishlist?.products || []).filter(
@@ -42,7 +42,7 @@ const addToWishlist = async (req, res) => {
 
     const product = await Product.findOne({
       _id: productId,
-      isActive: true,
+      isActive: { $ne: false },
     });
 
     if (!product) {
@@ -53,7 +53,7 @@ const addToWishlist = async (req, res) => {
 
     const wishlist = await Wishlist.findOneAndUpdate(
       {
-        user: req.user._id,
+        userId: req.user._id,
       },
       {
         $addToSet: {
@@ -92,7 +92,7 @@ const removeFromWishlist = async (req, res) => {
 
     const wishlist = await Wishlist.findOneAndUpdate(
       {
-        user: req.user._id,
+        userId: req.user._id,
       },
       {
         $pull: {
@@ -125,7 +125,7 @@ const clearWishlist = async (req, res) => {
   try {
     const wishlist = await Wishlist.findOneAndUpdate(
       {
-        user: req.user._id,
+        userId: req.user._id,
       },
       {
         $set: {

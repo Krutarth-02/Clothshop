@@ -71,6 +71,11 @@ const ProductSchema = new mongoose.Schema(
     stock: {
       type: Number,
     },
+    isActive: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
   },
   { timestamps: true },
 );

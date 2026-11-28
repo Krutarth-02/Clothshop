@@ -1,5 +1,6 @@
 import { formatPrice } from "../product/productOptions";
 import { useEffect, useState } from "react";
+import { useFormik } from "formik";
 import { ActionIcon, Anchor, Box, Group, Image, Loader, Overlay, Paper, Portal, ScrollArea, Stack, Text, TextInput } from "@mantine/core";
 import { ArrowUpRight, Search, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -11,7 +12,8 @@ const ProductSearch = ({
   iconSize = 44
 }) => {
   const [opened, setOpened] = useState(false);
-  const [query, setQuery] = useState("");
+  const formik = useFormik({ initialValues: { query: "" }, onSubmit: ({ query }) => { if (query.trim()) { navigate(`/shop?${new URLSearchParams({ q: query.trim(), searchBy: "name" })}`); close(); } } });
+  const query = formik.values.query;
   const focusTrapRef = useFocusTrap(opened);
   useFocusReturn({
     opened
@@ -50,13 +52,7 @@ const ProductSearch = ({
   };
   const close = () => {
     setOpened(false);
-    setQuery("");
-  };
-  const viewAll = event => {
-    event.preventDefault();
-    if (!query.trim()) return;
-    navigate(resultsUrl);
-    close();
+    formik.resetForm();
   };
   return <>
     <ActionIcon variant="subtle" color="gray" size={iconSize} aria-label="Search products" aria-haspopup="dialog" aria-expanded={opened} onClick={() => {
@@ -76,8 +72,8 @@ const ProductSearch = ({
           transform: "translateX(-50%)",
           zIndex: 1
         }} role="dialog" aria-modal="true" aria-label="Search products">
-        <form onSubmit={viewAll} role="search">
-          <TextInput data-autofocus aria-label="Search by product name" placeholder="Search by product name…" maxLength={120} value={query} onChange={event => setQuery(event.currentTarget.value)} leftSection={<Search size={18} />} leftSectionWidth={38} rightSectionWidth={isFetching ? 66 : 38} rightSection={<Group gap={4} wrap="nowrap">{isFetching && <Loader size={14} color="gray" />}<ActionIcon variant="subtle" color="gray" size={28} aria-label="Close product search" onClick={close}><X size={16} /></ActionIcon></Group>} styles={{
+        <form onSubmit={formik.handleSubmit} role="search">
+          <TextInput data-autofocus aria-label="Search by product name" placeholder="Search by product name…" maxLength={120} {...formik.getFieldProps("query")} leftSection={<Search size={18} />} leftSectionWidth={38} rightSectionWidth={isFetching ? 66 : 38} rightSection={<Group gap={4} wrap="nowrap">{isFetching && <Loader size={14} color="gray" />}<ActionIcon variant="subtle" color="gray" size={28} aria-label="Close product search" onClick={close}><X size={16} /></ActionIcon></Group>} styles={{
               input: {
                 height: 44,
                 fontSize: 16,
