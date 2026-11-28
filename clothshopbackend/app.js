@@ -30,6 +30,13 @@ const userRoute = require("./routes/user.routes");
 const notificationRoute = require("./routes/notification.routes");
 const paymentRoute = require("./routes/payment.routes");
 const contactRoute = require("./routes/contact.routes");
+const cartRoutes = require("./routes/cart.routes");
+const wishlistRoutes = require("./routes/wishlist.routes");
+const superAdminRoutes = require("./routes/superAdminRoutes");
+const orderRoutes = require("./routes/orderRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
+const reviewRoutes = require("./routes/reviewRoutes");
+const searchRoutes = require("./routes/searchRoutes");
 
 app.use("/api/auth", authRoute);
 app.use("/api/products", productRoute);
@@ -37,6 +44,14 @@ app.use("/api/user", userRoute);
 app.use("/api/notifications", notificationRoute);
 app.use("/api/payments", paymentRoute);
 app.use("/api/contact", contactRoute);
+app.use("/api/cart", cartRoutes);
+app.use("/api/wishlist", wishlistRoutes);
+app.use("/api/superadmin", superAdminRoutes);
+app.use("/api/orders", orderRoutes);
+app.use("/api/payments", paymentRoutes);
+app.use("/api/reviews", reviewRoutes);
+app.use("/api/search", searchRoutes);
+
 app.use(errorHandler);
 
 const port = process.env.PORT || 3000;

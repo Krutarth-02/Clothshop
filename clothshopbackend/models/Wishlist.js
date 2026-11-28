@@ -1,16 +1,22 @@
 const mongoose = require("mongoose");
-const WishlistSchema = mongoose.Schema({
-  userId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "User",
-    required: true,
+
+const wishlistSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      unique: true,
+    },
+
+    products: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Product",
+      },
+    ],
   },
-  productId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "Product",
-    required: true,
-  },
-});
-WishlistSchema.index({ userId: 1, productId: 1 }, { unique: true });
-const Wishlist = mongoose.model("Wishlist", WishlistSchema);
-module.exports = Wishlist;
+  { timestamps: true },
+);
+
+module.exports = mongoose.model("Wishlist", wishlistSchema);

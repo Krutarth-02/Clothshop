@@ -1,17 +1,41 @@
+authMiddleware;
 const express = require("express");
-const authMiddleware = require("../middlewares/auth.middleware");
-const Payment = require("../models/Payment");
-
 const router = express.Router();
 
-router.get("/", authMiddleware, async (req, res) => {
-  const data = await Payment.find({ userId: req.user.userId })
-    .select("productId createdAt status paymentMethod totalAmount")
-    .populate("productId", "name image category")
-    .sort({ createdAt: -1, _id: -1 })
-    .lean();
+const {
+  getMyPayments,
+  getPaymentById,
+  getWorkspacePayments,
+  getAllPayments,
+  getPaymentStats,
+} = require("../controllers/paymentController");
 
-  res.json({ data });
-});
+const { protect } = require("../middleware/authMiddleware");
+const authorizeRoles = require("../middleware/roleMiddleware");
+
+router.use(protect);
+
+// Customer
+router.get("/my-payments", authorizeRoles("user"), getMyPayments);
+
+// Admin workspace
+router.get(
+  "/workspace/:workspaceId",
+  authorizeRoles("admin"),
+  getWorkspacePayments,
+);
+
+// Admin + Super Admin stats
+router.get("/stats", authorizeRoles("admin", "superadmin"), getPaymentStats);
+
+// Super Admin
+router.get("/admin/all", authorizeRoles("superadmin"), getAllPayments);
+
+// Payment details
+router.get(
+  "/:paymentId",
+  authorizeRoles("user", "admin", "superadmin"),
+  getPaymentById,
+);
 
 module.exports = router;

@@ -1,150 +1,132 @@
-const Notification = require("../models/Notification");
-const Payment = require("../models/Payment");
-const mongoose = require("mongoose");
-const { publishNotification } = require("../config/socket");
-
-const awaitingDelivery = {
-  orderStatus: "confirmed",
-  status: { $in: ["pending", "paid"] },
-  "delivery.availabilityStatus": "awaiting_response",
-};
-
-const saveNotification = async (fields) => {
-  let notification;
+const { Notification } = require("../models/Notification");
+// Get my notifications
+const getMyNotifications = async (req, res) => {
   try {
-    notification = await Notification.create(fields);
-  } catch (err) {
-    if (err.code !== 11000 || !fields.sourceKey) throw err;
-    notification = await Notification.findOne({ user: fields.user, sourceKey: fields.sourceKey });
-    if (!notification) throw err;
-    return { notification, created: false };
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+
+    const filter = {
+      recipient: req.user._id,
+    };
+
+    const [notifications, total, unreadCount] = await Promise.all([
+      Notification.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate("actor", "fullName profilePicture"),
+
+      Notification.countDocuments(filter),
+
+      Notification.countDocuments({
+        ...filter,
+        isRead: false,
+      }),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      notifications,
+      unreadCount,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    });
   }
-
-  publishNotification(String(notification.user));
-  return { notification, created: true };
 };
 
-const createNotification = async (req, res, next) => {
+// Mark single notification as read
+const markAsRead = async (req, res) => {
   try {
-    const { title, sourceKey } = req.body || {};
+    const notification = await Notification.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        recipient: req.user._id,
+      },
+      {
+        isRead: true,
+        readAt: new Date(),
+      },
+      { new: true },
+    );
 
-    if (typeof title !== "string" || !title.trim() || title.length > 200) {
-      return res.status(400).json({ message: "Enter a title of up to 200 characters." });
-    }
-    if (sourceKey !== undefined && (typeof sourceKey !== "string" || !sourceKey.trim() || sourceKey.length > 200)) {
-      return res.status(400).json({ message: "Enter a valid source key of up to 200 characters." });
+    if (!notification) {
+      return res.status(404).json({
+        message: "Notification not found",
+      });
     }
 
-    const { notification, created } = await saveNotification({
-      user: req.user.userId,
-      title: title.trim(),
-      sourceKey: sourceKey === undefined ? undefined : `manual:${sourceKey.trim()}`,
+    res.status(200).json({
+      success: true,
+      notification,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    });
+  }
+};
+
+// Mark all notifications as read
+const markAllAsRead = async (req, res) => {
+  try {
+    await Notification.updateMany(
+      {
+        recipient: req.user._id,
+        isRead: false,
+      },
+      {
+        isRead: true,
+        readAt: new Date(),
+      },
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "All notifications marked as read",
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    });
+  }
+};
+
+// Delete notification
+const deleteNotification = async (req, res) => {
+  try {
+    const notification = await Notification.findOneAndDelete({
+      _id: req.params.id,
+      recipient: req.user._id,
     });
 
-    return res.status(created ? 201 : 200).json({ data: notification });
-  } catch (err) {
-    next(err);
-  }
-};
-
-const getNotifications = async (req, res, next) => {
-  try {
-    const data = await Notification.find({
-      user: req.user.userId,
-      isDeleted: { $ne: true },
-    })
-      .sort({ createdAt: -1, _id: -1 })
-      .lean();
-    const reminders = data.filter((item) => item.type === "delivery_reminder" && item.orderId);
-    if (reminders.length) {
-      const orders = await Payment.find({
-        ...awaitingDelivery,
-        userId: req.user.userId,
-        _id: { $in: reminders.map((item) => item.orderId) },
-      }).select("delivery.scheduleVersion").lean();
-
-      const versions = new Map(orders.map((order) => [String(order._id), order.delivery.scheduleVersion]));
-      for (const reminder of reminders) {
-        reminder.canRespond = Number.isInteger(reminder.scheduleVersion) &&
-          versions.get(String(reminder.orderId)) === reminder.scheduleVersion;
-      }
-    }
-    return res.json({ data });
-  } catch (err) {
-    next(err);
-  }
-};
-
-const parseUtcDate = (value) => {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) {
-    return null;
-  }
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) && date.toISOString() === value ? date : null;
-};
-
-const respondToDelivery = async (req, res, next) => {
-  try {
-    const { notificationId } = req.params;
-    const { action, startAt, endAt } = req.body || {};
-    if (!mongoose.isObjectIdOrHexString(notificationId) || !["confirm", "reschedule"].includes(action)) {
-      return res.status(400).json({ message: "Choose a valid delivery reminder and action." });
+    if (!notification) {
+      return res.status(404).json({
+        message: "Notification not found",
+      });
     }
 
-    const reminder = await Notification.findOne({
-      _id: notificationId,
-      user: req.user.userId,
-      type: "delivery_reminder",
-      isDeleted: { $ne: true },
-    }).lean();
-    if (!reminder?.orderId || !Number.isInteger(reminder.scheduleVersion)) {
-      return res.status(404).json({ message: "Delivery reminder not found." });
-    }
-
-    const now = new Date();
-    let update;
-    if (action === "confirm") {
-      update = {
-        $set: {
-          "delivery.availabilityStatus": "available",
-          "delivery.availabilityConfirmedAt": now,
-          "delivery.nextReminderAt": null,
-        },
-      };
-    } else {
-      const start = parseUtcDate(startAt);
-      const end = parseUtcDate(endAt);
-      if (!start || !end || start <= now || end <= start) {
-        return res.status(400).json({ message: "Choose a future delivery slot that ends after it starts." });
-      }
-      update = {
-        $set: {
-          "delivery.startAt": start,
-          "delivery.endAt": end,
-          "delivery.nextReminderAt": start,
-          "delivery.reminderSequence": 0,
-        },
-        $inc: { "delivery.scheduleVersion": 1 },
-      };
-    }
-
-    const result = await Payment.updateOne({
-      ...awaitingDelivery,
-      _id: reminder.orderId,
-      userId: req.user.userId,
-      "delivery.scheduleVersion": reminder.scheduleVersion,
-    }, update, { runValidators: true });
-    if (!result.matchedCount) {
-      return res.status(409).json({ message: "This delivery slot has already changed or been confirmed." });
-    }
-
-    publishNotification(req.user.userId);
-    return res.json({
-      message: action === "confirm" ? "Availability confirmed." : "Delivery rescheduled.",
+    res.status(200).json({
+      success: true,
+      message: "Notification deleted",
     });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    });
   }
 };
 
-module.exports = { getNotifications, createNotification, respondToDelivery, saveNotification };
+module.exports = {
+  getMyNotifications,
+  markAsRead,
+  markAllAsRead,
+  deleteNotification,
+};

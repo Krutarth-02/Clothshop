@@ -1,49 +1,68 @@
 const { Server } = require("socket.io");
-const cookieParser = require("cookie-parser");
-const authMiddleware = require("../middlewares/auth.middleware");
-const getFrontendOrigin = require("./frontendOrigin");
-
+const jwt = require("jsonwebtoken");
+const cookie = require("cookie");
+const User = require("../models/User.js");
 let io;
 
-const initializeSocket = (httpServer) => {
-  const frontendOrigin = getFrontendOrigin();
-
-  io = new Server(httpServer, {
+const initializeSocket = (server) => {
+  io = new Server(server, {
     cors: {
-      origin: frontendOrigin,
-      methods: ["GET", "POST"],
+      origin: process.env.CLIENT_URL,
       credentials: true,
-    },
-    allowRequest(req, next) {
-      const { origin } = req.headers;
-      next(null, !origin || origin === frontendOrigin);
     },
   });
 
-  io.engine.use(cookieParser());
-  io.use((socket, next) => {
-    const reject = () => next(new Error("Unauthorized"));
-    // Convert the HTTP middleware's rejection into a socket connection error.
-    const response = { status: () => ({ json: reject }) };
+  // Socket authentication
+  io.use(async (socket, next) => {
+    try {
+      const cookies = cookie.parse(socket.handshake.headers.cookie || "");
 
-    void authMiddleware(socket.request, response, (error) => {
-      if (error) return reject();
+      const token = cookies.token || socket.handshake.auth?.token;
+
+      if (!token) {
+        return next(new Error("Unauthorized"));
+      }
+
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+      const user = await User.findById(decoded.id).select("_id role isActive");
+
+      if (!user || !user.isActive) {
+        return next(new Error("User not authorized"));
+      }
+
+      socket.user = user;
+
       next();
-    });
+    } catch (error) {
+      next(new Error("Invalid socket authentication"));
+    }
   });
 
   io.on("connection", (socket) => {
-    socket.join(`user:${socket.request.user.userId}`);
+    const userId = socket.user._id.toString();
+
+    // Private user room
+    socket.join(`user:${userId}`);
+
+    // Role-based room
+    socket.join(`role:${socket.user.role}`);
+
+    console.log("User connected:", userId);
+
+    socket.on("disconnect", () => {
+      console.log("User disconnected:", userId);
+    });
   });
 
   return io;
 };
 
-const publishNotification = (userId) => {
-  if (io) io.to(`user:${userId}`).emit("notification:new");
-};
+const getIO = () => {
+  if (!io) {
+    throw new Error("Socket.IO not initialized");
+  }
 
-module.exports = {
-  initializeSocket,
-  publishNotification,
+  return io;
 };
+module.exports = { initializeSocket, getIO };
