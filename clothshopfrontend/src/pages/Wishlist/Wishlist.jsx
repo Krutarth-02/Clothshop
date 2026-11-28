@@ -7,9 +7,12 @@ import LoadingState from "../../components/common/Loader";
 import ErrorAlert from "../../components/common/ErrorAlert";
 import { useGetWishlistQuery, useRemoveFromWishlistMutation } from "../../redux/auth/wishlistApi";
 import { getSessionUserId } from "../../redux/api/baseQueryWithAuth";
+import ProductLayoutToggle from "../../components/common/ProductLayoutToggle";
+import useProductLayout from "../../hooks/useProductLayout";
 
 const Wishlist = () => {
   const signedIn = Boolean(getSessionUserId());
+  const [layout, setLayout] = useProductLayout();
   const { currentData, isLoading, isError, refetch } = useGetWishlistQuery(undefined, { skip: !signedIn });
   const [remove] = useRemoveFromWishlistMutation();
   const products = currentData?.wishlist?.products || [];
@@ -23,20 +26,18 @@ const Wishlist = () => {
       <Anchor component={Link} to="/" size="sm" c="dimmed">Home</Anchor>
       <Text size="sm">Wishlist</Text>
     </Breadcrumbs>
-    <Group justify="space-between" align="flex-start" mb={32}>
-      <Text size="sm" c="dimmed">{products.length} saved {products.length === 1 ? "product" : "products"}.</Text>
+    <Group justify="space-between" align="flex-end" mb={32}>
+      <div><Title order={1} fw={500} mt="md">Wishlist</Title><Text size="sm" c="dimmed" mt="xs">{products.length} saved {products.length === 1 ? "product" : "products"}.</Text></div>
+      {signedIn && products.length > 0 && <ProductLayoutToggle value={layout} onChange={setLayout} />}
     </Group>
     {!signedIn ? <Paper withBorder radius="md" p={{ base: 28, md: 56 }}><Stack align="center" ta="center" gap="lg">
       <Title order={2} size={26} fw={500}>Sign in to save your favourites.</Title>
       <Button component={Link} to="/login" color="dark">Sign in</Button>
     </Stack></Paper> : isLoading ? <LoadingState label="Loading your wishlist" /> : isError ?
       <ErrorAlert title="Wishlist could not load" onRetry={refetch} /> : products.length ?
-        <SimpleGrid cols={{ base: 2, sm: 3, lg: 4 }} spacing="md">{products.filter(Boolean).map((product) =>
-          <Stack key={product._id} gap="xs"><ProductCard product={product} />
-            <Button variant="subtle" color="red" leftSection={<Trash2 size={15} />} onClick={() => void removeProduct(product._id)}>
-              Remove
-            </Button>
-          </Stack>)}</SimpleGrid> : <Paper withBorder radius="md" p={{ base: 28, md: 56 }}>
+        (layout === "grid" ? <SimpleGrid cols={{ base: 2, xs: 2, sm: 3, lg: 4 }} spacing={{ base: "sm", md: "md" }}>{products.filter(Boolean).map((product) =>
+          <ProductCard key={product._id} product={product} withBorder layout={layout}><Button fullWidth variant="subtle" color="red" leftSection={<Trash2 size={15} />} onClick={() => void removeProduct(product._id)}>Remove</Button></ProductCard>)}</SimpleGrid> : <Stack gap="md">{products.filter(Boolean).map((product) =>
+          <ProductCard key={product._id} product={product} withBorder layout={layout}><Button variant="subtle" color="red" leftSection={<Trash2 size={15} />} onClick={() => void removeProduct(product._id)}>Remove</Button></ProductCard>)}</Stack>) : <Paper withBorder radius="md" p={{ base: 28, md: 56 }}>
       <Stack align="center" ta="center" gap="lg">
         <ThemeIcon size={68} radius="xl" variant="light" color="red"><Heart size={30} strokeWidth={1.5} /></ThemeIcon>
         <Title order={2} size={26} fw={500}>Save something you love.</Title>

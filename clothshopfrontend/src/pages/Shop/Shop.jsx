@@ -6,6 +6,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useGetProductsQuery } from "../../redux/auth/productApi";
 import { productOptions, formatPrice } from "../../components/product/productOptions";
 import ProductGrid from "../../components/common/ProductGrid";
+import ProductLayoutToggle from "../../components/common/ProductLayoutToggle";
+import useProductLayout from "../../hooks/useProductLayout";
 import ProductPreview from "../../components/common/ProductPreview";
 import ProductFilters from "../../components/common/ProductFilters";
 import CommonDrawer from "../../components/common/CommonDrawer";
@@ -50,6 +52,7 @@ const Shop = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const [preview, setPreview] = useState(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [layout, setLayout] = useProductLayout();
   const reducedMotion = useReducedMotion();
   const {
     data,
@@ -187,7 +190,7 @@ const Shop = ({
                 <Text size="sm" c="dimmed" aria-live="polite">{isLoading ? "Loading products..." : isError ? "Products could not load" : filteredProducts.length + (filteredProducts.length === 1 ? " result" : " results")}</Text>
                 <Button hiddenFrom="md" variant="default" leftSection={<SlidersHorizontal size={16} />} onClick={() => setFiltersOpen(true)}>Filters{activeFilters.length ? " (" + activeFilters.length + ")" : ""}</Button>
               </Stack>
-              <Select label="Sort by" aria-label="Sort products" value={sort} onChange={value => updateFilter("sort", value)} allowDeselect={false} w={{
+              <Group align="flex-end" gap="xs"><Select label="Sort by" aria-label="Sort products" value={sort} onChange={value => updateFilter("sort", value)} allowDeselect={false} w={{
               base: 180,
               sm: 210
             }} data={[{
@@ -205,7 +208,7 @@ const Shop = ({
             }, {
               value: "name",
               label: "Name: A to Z"
-            }]} />
+            }]} /><ProductLayoutToggle value={layout} onChange={setLayout} /></Group>
             </Group>
             {activeFilters.length > 0 && <Group gap={8} mb="lg">{activeFilters.map(filter => <Badge key={filter.key} variant="light" color="gray" size="lg" tt="none" style={{
               height: "auto",
@@ -224,7 +227,7 @@ const Shop = ({
               base: 1,
               xs: 2,
               lg: 3
-            }} spacing="lg" verticalSpacing={24} cardProps={{
+            }} layout={layout} cols={{ base: 2, xs: 2, md: 3, lg: 3, xl: 4 }} spacing={{ base: "sm", md: "md" }} verticalSpacing={{ base: 14, md: 20 }} cardProps={{
               withBorder: true
             }} />
                 {totalPages > 1 && <Group justify="center" mt={32}><Pagination total={totalPages} value={page} siblings={0} color="dark" onChange={value => {

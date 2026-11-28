@@ -7,16 +7,19 @@ import { ArrowUpRight } from "lucide-react";
 const ProductCard = ({
   product,
   onPreview,
-  withBorder = false
+  withBorder = false,
+  layout = "grid",
+  children
 }) => {
   const [hovered, setHovered] = useState(false);
   const reducedMotion = useReducedMotion();
+  const isList = layout === "list";
   return <Box component="article" pos="relative" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocus={() => setHovered(true)} onBlur={() => setHovered(false)} w="100%" style={{
     minWidth: 0,
     overflowWrap: "anywhere",
     display: "flex",
     flexDirection: "column",
-    height: "100%",
+    height: isList ? "auto" : "100%",
     textAlign: "left",
     ...(withBorder ? {
       border: "1px solid var(--mantine-color-default-border)",
@@ -27,14 +30,16 @@ const ProductCard = ({
   }}>
       <UnstyledButton onClick={() => onPreview?.(product)} aria-label={`Preview ${product.name}`} w="100%" style={{
       display: "flex",
-      flexDirection: "column",
-      height: "100%",
+      flexDirection: isList ? "row" : "column",
+      height: isList ? "auto" : "100%",
       textAlign: "left"
     }}>
       <Box bg="var(--mantine-color-default-hover)" pos="relative" style={{
         overflow: "hidden",
-        aspectRatio: "3 / 4",
-        width: "100%",
+        aspectRatio: isList ? "4 / 3" : "4 / 5",
+        width: isList ? "min(30vw, 220px)" : "100%",
+        minWidth: isList ? 112 : 0,
+        flex: isList ? "0 0 30%" : "0 0 auto",
         flexShrink: 0
       }}>
         <Image src={product.image || null} fallbackSrc="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='400'%3E%3Crect width='100%25' height='100%25' fill='%23e6e3dc'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' fill='%2364625d' font-family='sans-serif' font-size='14'%3EHIFASHOPNHUB%3C/text%3E%3C/svg%3E" alt={product.name} h="100%" loading="lazy" style={{
@@ -45,7 +50,7 @@ const ProductCard = ({
           Quick look <ArrowUpRight size={12} aria-hidden="true" />
         </Text>
       </Box>
-      <Stack gap={5} mt="md" w="100%" px={withBorder ? 14 : 0} pb={withBorder ? 14 : 0}>
+      <Stack gap={4} mt={isList ? 0 : "sm"} w="100%" justify="center" px={withBorder ? 11 : 0} py={isList && withBorder ? 12 : 0} pb={!isList && withBorder ? 11 : 0}>
         <Text size="xs" c="dimmed" lineClamp={1}>
           {product.category || "The collection"}
         </Text>
@@ -74,6 +79,7 @@ const ProductCard = ({
       zIndex: 2
     }} />
       {product.unavailable && <Text pos="absolute" top={12} left={12} size="xs" bg="var(--mantine-color-body)" px="sm" py={6}>Unavailable</Text>}
+      {children}
     </Box>;
 };
 export default ProductCard;
