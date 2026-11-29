@@ -14,7 +14,7 @@ const sendContactMessage = async (req, res, next) => {
     if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(values.email)) errors.email = "Enter a valid email address.";
     if (Object.keys(errors).length) return res.status(400).json({ message: "Please check the highlighted fields.", errors });
     await sendContactEmail(values);
-    return res.status(200).json({ message: "Your message has been sent. Thank you for contacting HIFASHOPNHUB." });
+    return res.status(200).json({ message: "Your message has been sent. Thank you for contacting HiFashionHub." });
   } catch (err) {
     next(err);
   }

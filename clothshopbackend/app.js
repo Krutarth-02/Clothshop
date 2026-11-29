@@ -42,6 +42,7 @@ const paymentRoutes = require("./routes/payment.routes");
 const reviewRoutes = require("./routes/review.routes");
 const searchRoutes = require("./routes/search.routes");
 const workspaceRoutes = require("./routes/workspace.routes");
+const categoryRoutes = require("./routes/category.routes");
 
 app.use("/api/auth", authRoute);
 app.use("/api/products", productRoute);
@@ -57,6 +58,7 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/workspaces", workspaceRoutes);
+app.use("/api/categories", categoryRoutes);
 
 app.use(errorHandler);
 

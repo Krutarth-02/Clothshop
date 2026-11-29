@@ -1,5 +1,17 @@
 const mongoose = require("mongoose");
 
+const savedAddressSchema = new mongoose.Schema({
+  label: { type: String, trim: true, maxlength: 40, default: "Home" },
+  fullName: { type: String, required: true, trim: true, maxlength: 200 },
+  phone: { type: String, required: true, trim: true, maxlength: 30 },
+  addressLine: { type: String, required: true, trim: true, maxlength: 300 },
+  city: { type: String, required: true, trim: true, maxlength: 100 },
+  state: { type: String, required: true, trim: true, maxlength: 100 },
+  pincode: { type: String, required: true, trim: true, maxlength: 20 },
+  country: { type: String, required: true, trim: true, maxlength: 100, default: "India" },
+  isDefault: { type: Boolean, default: false },
+}, { timestamps: true });
+
 const UserSchema = mongoose.Schema(
   {
     fullName: { type: String, required: true },
@@ -36,17 +48,8 @@ const UserSchema = mongoose.Schema(
     city: { type: String },
     country: { type: String },
     phone: { type: String },
-    image: { type: String },
-    profilePicture: {
-      url: {
-        type: String,
-        default: "",
-      },
-      publicId: {
-        type: String,
-        default: "",
-      },
-    },
+    addresses: { type: [savedAddressSchema], default: [] },
+    image: { type: String, default: "" },
     rememberMe: { type: Boolean, default: false },
     otp: { type: String },
     otpExpiry: { type: Date },
@@ -65,4 +68,11 @@ const UserSchema = mongoose.Schema(
   },
   { timestamps: true },
 );
+
+// Preserve profile photos from documents created before image became the single field.
+UserSchema.pre("init", function migrateLegacyProfileImage(document) {
+  if (!document.image && document.profilePicture?.url) document.image = document.profilePicture.url;
+  delete document.profilePicture;
+});
+
 module.exports = mongoose.model("User", UserSchema);

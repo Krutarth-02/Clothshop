@@ -194,7 +194,7 @@ const GuidancePage = ({ page }) => {
   const [query, setQuery] = useState("");
   useEffect(() => {
     const previous = document.title;
-    document.title = `${page.title} | HIFASHOPNHUB`;
+    document.title = `${page.title} | HiFashionHub`;
     return () => {
       document.title = previous;
     };
@@ -227,7 +227,7 @@ const GuidancePage = ({ page }) => {
             <Text size="sm">{page.title}</Text>
           </Breadcrumbs>
           <Text size="xs" c="dimmed" mb="sm" style={{ letterSpacing: 2 }}>
-            HIFASHOPNHUB GUIDANCE
+            HiFashionHub GUIDANCE
           </Text>
           <Title
             order={1}

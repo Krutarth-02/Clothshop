@@ -1,12 +1,24 @@
 import { formatPrice } from "../../components/product/productOptions";
-import { Anchor, Badge, Button, Divider, Group, Image, Paper, Stack, Text, ThemeIcon, Title } from "@mantine/core";
-import { Package, RefreshCw, ShoppingBag } from "lucide-react";
+import { Anchor, Badge, Box, Button, Divider, Group, Image, Modal, Paper, Rating, Stack, Stepper, Text, TextInput, Textarea, ThemeIcon, Title } from "@mantine/core";
+import { Package, RefreshCw, ShoppingBag, Star, Truck, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useGetMyOrdersQuery } from "../../redux/auth/orderApi";
+import { useCancelMyOrderMutation, useGetMyOrdersQuery, useGetOrderByIdQuery } from "../../redux/auth/orderApi";
 import ErrorAlert from "../../components/common/ErrorAlert";
 import LoadingState from "../../components/common/Loader";
+import { useState } from "react";
+import toast from "react-hot-toast";
+import { useFormik } from "formik";
+import { useCreateReviewMutation, useGetMyReviewsQuery } from "../../redux/auth/reviewApi";
 const orderStatusColors = { pending: "orange", confirmed: "blue", processing: "violet", shipped: "cyan", delivered: "teal", cancelled: "red" };
 const OrderHistory = () => {
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [cancelCandidate, setCancelCandidate] = useState(null);
+  const [reviewCandidate, setReviewCandidate] = useState(null);
+  const [cancelOrder, { isLoading: isCancelling }] = useCancelMyOrderMutation();
+  const [createReview, { isLoading: isSubmittingReview }] = useCreateReviewMutation();
+  const { currentData: myReviewsData } = useGetMyReviewsQuery();
+  const reviewedProductIds = new Set((myReviewsData?.data || []).map((review) => String(review.product?._id || review.product)));
+  const detailQuery = useGetOrderByIdQuery(selectedOrder?._id, { skip: !selectedOrder?._id });
   const {
     currentData,
     isLoading,
@@ -15,6 +27,38 @@ const OrderHistory = () => {
     refetch
   } = useGetMyOrdersQuery({ page: 1, limit: 100 }, { refetchOnMountOrArgChange: true });
   const orders = Array.isArray(currentData?.data) ? currentData.data : [];
+  const confirmCancel = async () => {
+    if (!cancelCandidate?._id) return;
+    try {
+      await cancelOrder(cancelCandidate._id).unwrap();
+      toast.success("Your order was cancelled.");
+      setCancelCandidate(null);
+      setSelectedOrder(null);
+    } catch (error) {
+      toast.error(error?.data?.message || "Unable to cancel this order.");
+    }
+  };
+  const reviewForm = useFormik({
+    enableReinitialize: true,
+    initialValues: { rating: 5, title: "", comment: "" },
+    validate: ({ rating, comment }) => {
+      const errors = {};
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) errors.rating = "Choose a rating from 1 to 5 stars.";
+      if (!comment.trim()) errors.comment = "Share a short comment about this product.";
+      else if (comment.trim().length > 1000) errors.comment = "Keep your review under 1000 characters.";
+      return errors;
+    },
+    onSubmit: async (values, actions) => {
+      try {
+        await createReview({ productId: reviewCandidate.productId, orderId: reviewCandidate.orderId, ...values, comment: values.comment.trim(), title: values.title.trim() }).unwrap();
+        toast.success("Your verified purchase review was submitted.");
+        setReviewCandidate(null);
+        actions.resetForm();
+      } catch (error) {
+        toast.error(error?.data?.message || "Unable to submit your review.");
+      }
+    },
+  });
   return <Stack gap="lg">
       <Group justify="space-between" align="flex-start">
         <Stack gap={5}>
@@ -91,6 +135,7 @@ const OrderHistory = () => {
                           {productId ? <Anchor component={Link} to={`/product/${productId}`} c="var(--mantine-color-text)" size="sm" fw={500}>{productName}</Anchor> : <Text size="sm" fw={500}>{productName}</Text>}
                           {options && <Text size="xs" c="dimmed">{options}</Text>}
                           <Text size="xs" c="dimmed">Qty {quantity} · {formatPrice(Number(item.price) || 0)} each</Text>
+                          {orderStatus === "delivered" && productId && (reviewedProductIds.has(String(productId)) ? <Badge w="fit-content" size="xs" variant="light" color="teal">Reviewed</Badge> : <Button size="compact-xs" variant="subtle" color="dark" leftSection={<Star size={13} />} onClick={() => setReviewCandidate({ productId, productName, orderId: order._id })}>Write a review</Button>)}
                         </Stack>
                         <Text size="sm" fw={550}>{formatPrice(itemTotal)}</Text>
                       </Group>;
@@ -110,8 +155,44 @@ const OrderHistory = () => {
                   <Text fw={700}>{formatPrice(Number(order.totalAmount) || 0)}</Text>
                 </Stack>
               </Group>
+              <Group justify="flex-end" mt="md">
+                <Button size="xs" variant="default" leftSection={<Truck size={14} />} onClick={() => setSelectedOrder(order)}>Track / details</Button>
+                {["pending", "confirmed"].includes(orderStatus) && !["paid", "success"].includes(paymentStatus) && <Button size="xs" variant="light" color="red" leftSection={<XCircle size={14} />} onClick={() => setCancelCandidate(order)}>Cancel order</Button>}
+              </Group>
             </Paper>;
     })}
+    <Modal opened={Boolean(selectedOrder)} onClose={() => setSelectedOrder(null)} title="Order details" centered size="lg">
+      {selectedOrder && (() => {
+        const order = detailQuery.currentData?.data || selectedOrder;
+        const steps = ["pending", "confirmed", "processing", "shipped", "delivered"];
+        const activeStep = order.orderStatus === "cancelled" ? -1 : Math.max(0, steps.indexOf(String(order.orderStatus || "pending").toLowerCase()));
+        return <Stack gap="md">
+          {detailQuery.isError && <ErrorAlert title="Could not refresh order details" message="Showing the order information already available." onRetry={detailQuery.refetch} />}
+          <Group justify="space-between"><Text fw={600}>{order.orderNumber || "Order"}</Text><Badge color={orderStatusColors[order.orderStatus] || "gray"} variant="light">{order.orderStatus}</Badge></Group>
+          {order.orderStatus === "cancelled" ? <Badge color="red" variant="light" w="fit-content">This order was cancelled</Badge> : <Stepper active={activeStep} size="xs" allowNextStepsSelect={false}>{steps.map((step) => <Stepper.Step key={step} label={step} />)}</Stepper>}
+          {order.trackingNumber && <Text size="sm"><Text span fw={600}>Tracking number: </Text>{order.trackingNumber}</Text>}
+          <Divider />
+          <Text fw={600} size="sm">Delivery address</Text>
+          <Text size="sm" c="dimmed">{order.shippingAddress?.fullName} · {order.shippingAddress?.phone}<br />{order.shippingAddress?.addressLine}, {order.shippingAddress?.city}, {order.shippingAddress?.state} {order.shippingAddress?.pincode}</Text>
+          <Divider />
+          <Text fw={600} size="sm">Items</Text>
+          {order.items?.map((item, index) => <Group key={`${item.product || item.productName}-${index}`} justify="space-between"><Text size="sm">{item.productName} × {item.quantity}</Text><Text size="sm">{formatPrice(Number(item.subtotal) || Number(item.price) * Number(item.quantity))}</Text></Group>)}
+          <Group justify="space-between" pt="xs"><Text fw={700}>Total</Text><Text fw={700}>{formatPrice(Number(order.totalAmount) || 0)}</Text></Group>
+        </Stack>;
+      })()}
+    </Modal>
+    <Modal opened={Boolean(cancelCandidate)} onClose={() => setCancelCandidate(null)} title="Cancel this order?" centered>
+      <Stack gap="md"><Text size="sm" c="dimmed">Order {cancelCandidate?.orderNumber} will be cancelled and its reserved stock returned.</Text><Group justify="flex-end"><Button variant="default" onClick={() => setCancelCandidate(null)}>Keep order</Button><Button color="red" onClick={confirmCancel} loading={isCancelling}>Cancel order</Button></Group></Stack>
+    </Modal>
+    <Modal opened={Boolean(reviewCandidate)} onClose={() => setReviewCandidate(null)} title={`Review ${reviewCandidate?.productName || "product"}`} centered>
+      <form onSubmit={reviewForm.handleSubmit}><Stack gap="md">
+        <Text size="sm" c="dimmed">Your review is marked as a verified purchase because this order was delivered.</Text>
+        <Box><Text size="sm" fw={500} mb={6}>Your rating</Text><Rating value={reviewForm.values.rating} onChange={(rating) => reviewForm.setFieldValue("rating", rating)} /><Text size="xs" c="red" mt={4}>{reviewForm.errors.rating}</Text></Box>
+        <TextInput label="Title" maxLength={100} placeholder="A short summary (optional)" {...reviewForm.getFieldProps("title")} />
+        <Textarea label="Your review" required minRows={4} maxLength={1000} placeholder="What did you like or dislike?" {...reviewForm.getFieldProps("comment")} error={reviewForm.touched.comment && reviewForm.errors.comment} />
+        <Group justify="flex-end"><Button type="button" variant="default" onClick={() => setReviewCandidate(null)}>Cancel</Button><Button type="submit" color="dark" loading={isSubmittingReview}>Submit review</Button></Group>
+      </Stack></form>
+    </Modal>
     </Stack>;
 };
 export default OrderHistory;

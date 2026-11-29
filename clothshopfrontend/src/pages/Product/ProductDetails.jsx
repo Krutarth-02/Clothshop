@@ -10,6 +10,9 @@ import ProductGrid from "../../components/common/ProductGrid";
 import ProductPreview from "../../components/common/ProductPreview";
 import SizeGuide from "../../components/product/SizeGuide";
 import { productColor, productImages, productOptions, formatPrice } from "../../components/product/productOptions";
+import { useAddToCartMutation } from "../../redux/auth/cartApi";
+import toast from "react-hot-toast";
+import ProductReviews from "./ProductReviews";
 const SimilarProducts = ({
   product
 }) => {
@@ -58,6 +61,7 @@ const ProductContent = ({
 }) => {
   const signedIn = Boolean(getSessionUserId());
   const navigate = useNavigate();
+  const [addToCart, { isLoading: isAddingToCart }] = useAddToCartMutation();
   const colors = productOptions(product.color),
     sizes = productOptions(product.size);
   const [chosenColor, setChosenColor] = useState(colors[0] || "");
@@ -74,6 +78,18 @@ const ProductContent = ({
   const buyNow = () => navigate("/checkout", {
     state: { purchase: { productId: product._id, color, size, quantity, requestId: crypto.randomUUID() } },
   });
+  const addSelectedToCart = async () => {
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > Math.min(product.stock, 100)) {
+      toast.error("Choose a valid quantity for the available stock.");
+      return;
+    }
+    try {
+      await addToCart({ productId: product._id, quantity }).unwrap();
+      toast.success("Added to your cart.");
+    } catch (error) {
+      toast.error(error?.data?.message || "Unable to add this product to your cart.");
+    }
+  };
   return <Grid gutter={{
     base: 32,
     md: 56
@@ -185,7 +201,7 @@ const ProductContent = ({
           }} />
             {signedIn ? (
               <Stack gap="sm">
-                <Button color="dark" radius={0} size="lg" fullWidth leftSection={<ShoppingBag size={18} />}>
+                <Button color="dark" radius={0} size="lg" fullWidth leftSection={<ShoppingBag size={18} />} onClick={addSelectedToCart} loading={isAddingToCart} disabled={!available || !Number.isInteger(quantity) || quantity < 1 || quantity > Math.min(product.stock, 100)}>
                   Add to Cart
                 </Button>
                 <Button variant="outline" color="gray" radius={0} size="lg" fullWidth leftSection={<Zap size={18} />}
@@ -316,6 +332,7 @@ const ProductDetails = () => {
           </Group>
         </ErrorAlert> : product ? <Box key={id}>
           <ProductContent product={product} />
+          <ProductReviews productId={product._id} />
           <SimilarProducts product={product} />
         </Box> : null}
     </Container>;

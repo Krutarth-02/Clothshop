@@ -208,7 +208,7 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
             to="/"
             underline="never"
             c="var(--mantine-color-text)"
-            aria-label="HIFASHOPNHUB home"
+            aria-label="HiFashionHub home"
             style={{
               flexShrink: 0,
               minHeight: 44,
@@ -368,7 +368,7 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
       <CommonDrawer
         open={menuOpen && !desktop}
         handleClose={() => setMenuOpen(false)}
-        title="HIFASHOPNHUB"
+        title="HiFashionHub"
         width="min(24rem, 100vw)"
         position="right"
         overlayProps={{ backgroundOpacity: 0.35, blur: 3 }}

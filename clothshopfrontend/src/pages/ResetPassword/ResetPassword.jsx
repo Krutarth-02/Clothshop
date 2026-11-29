@@ -54,7 +54,7 @@ const ResetPassword = () => {
   return (
     <AuthLayout
       title="Set a new password."
-      description="Choose a new password to finish recovering your HIFASHOPNHUB account."
+      description="Choose a new password to finish recovering your HiFashionHub account."
     >
       <form onSubmit={formik.handleSubmit}>
         <Stack gap={20}>

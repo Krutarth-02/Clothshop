@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createElement } from "react";
 import { useFormik } from "formik";
-import { Badge, Button, Group, Modal, NumberInput, Pagination, Paper, Select, SimpleGrid, Stack, Table, Text, TextInput, Textarea, Title } from "@mantine/core";
+import { Badge, Button, Group, Modal, NumberInput, Pagination, Paper, Select, SimpleGrid, Stack, Switch, Table, TagsInput, Text, TextInput, Textarea, Title } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { CircleDollarSign, Package, Plus, Star, Tags, Users, Warehouse } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -10,6 +10,7 @@ import ErrorAlert from "../../components/common/ErrorAlert";
 import LoadingState from "../../components/common/Loader";
 import { formatPrice } from "../../components/product/productOptions";
 import { useGetWorkspaceProductsQuery } from "../../redux/auth/productApi";
+import { useCreateWorkspaceCategoryMutation, useDeleteWorkspaceCategoryMutation, useGetWorkspaceCategoriesQuery, useUpdateWorkspaceCategoryMutation } from "../../redux/auth/categoryApi";
 import {
   useCreateWorkspaceProductMutation,
   useDeleteWorkspaceProductMutation,
@@ -22,6 +23,7 @@ import {
 } from "../../redux/auth/adminApi";
 
 const orderStatuses = ["confirmed", "processing", "shipped", "delivered", "cancelled"];
+const productCategories = ["Men", "Women", "Boys", "Girls", "Baby", "Electronics"];
 const emptyProducts = [];
 const emptyRows = [];
 
@@ -35,6 +37,7 @@ export default function AdminSection({ section, workspace }) {
   const [orderSearch, setOrderSearch] = useState("");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const productsQuery = useGetWorkspaceProductsQuery({ workspaceId: workspace?._id, page: productPage, limit: 50, search }, { skip: !workspace?._id || !["products", "inventory", "categories"].includes(section) });
+  const categoryQuery = useGetWorkspaceCategoriesQuery(workspace?._id, { skip: !workspace?._id || !["products", "categories"].includes(section) });
   const ordersQuery = useGetWorkspaceOrdersQuery({ workspaceId: workspace?._id, page: orderPage, limit: 20, ...(section === "orders" && orderStatus ? { status: orderStatus } : {}) }, { skip: !workspace?._id || !["orders", "customers"].includes(section) });
   const reviewsQuery = useGetWorkspaceReviewsQuery(workspace?._id, { skip: !workspace?._id || section !== "reviews" });
   const paymentsQuery = useGetWorkspacePaymentsQuery(workspace?._id, { skip: !workspace?._id || section !== "payments" });
@@ -49,19 +52,17 @@ export default function AdminSection({ section, workspace }) {
   const products = productsQuery.currentData?.products || emptyProducts;
   const categoryFilter = searchParams.get("category") || "";
   const visibleProducts = categoryFilter ? products.filter((product) => String(product.category || "").trim().toLowerCase() === categoryFilter.toLowerCase()) : products;
+  const savedCategories = categoryQuery.currentData?.data || emptyRows;
   const categories = useMemo(() => {
-    const grouped = new Map();
-    products.forEach((product) => {
-      const name = String(product.category || "").trim();
-      if (!name) return;
-      const key = name.toLocaleLowerCase();
-      const current = grouped.get(key) || { name, productCount: 0, stock: 0 };
-      current.productCount += 1;
-      current.stock += Number(product.stock) || 0;
-      grouped.set(key, current);
+    const savedByName = new Map(savedCategories.map((category) => [category.name.toLowerCase(), category]));
+    const standard = productCategories.map((name) => {
+      const stored = savedByName.get(name.toLowerCase());
+      if (stored) return stored;
+      const matching = products.filter((product) => String(product.category || "").trim().toLowerCase() === name.toLowerCase());
+      return { name, slug: name.toLowerCase(), isActive: true, productCount: matching.length, stock: matching.reduce((total, product) => total + (Number(product.stock) || 0), 0), standard: true };
     });
-    return [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [products]);
+    return [...standard, ...savedCategories.filter((category) => !productCategories.some((name) => name.toLowerCase() === category.name.toLowerCase()))];
+  }, [products, savedCategories]);
   const orders = ordersQuery.currentData?.data || emptyRows;
   const visibleOrders = orders.filter((order) => `${order.orderNumber} ${order.user?.fullName || order.shippingAddress?.fullName || ""} ${order.user?.email || ""}`.toLowerCase().includes(orderSearch.trim().toLowerCase()));
   const reviews = reviewsQuery.currentData?.data || emptyRows;
@@ -86,6 +87,7 @@ export default function AdminSection({ section, workspace }) {
     initialValues: {
       name: editing?.name || "", description: editing?.description || "", price: editing?.price ?? "",
       stock: editing?.stock ?? "", category: editing?.category?._id || editing?.category || "", image: editing?.image || editing?.images?.[0] || "",
+      color: Array.isArray(editing?.color) ? editing.color : [], size: Array.isArray(editing?.size) ? editing.size : [],
     },
     validate: (values) => {
       const errors = {};
@@ -98,7 +100,7 @@ export default function AdminSection({ section, workspace }) {
       return errors;
     },
     onSubmit: async (values, actions) => {
-      const body = { name: values.name.trim(), description: values.description.trim(), price: Number(values.price), stock: Number(values.stock), category: values.category.trim(), image: values.image.trim() };
+      const body = { name: values.name.trim(), description: values.description.trim(), price: Number(values.price), stock: Number(values.stock), category: values.category.trim(), image: values.image.trim(), color: values.color, size: values.size };
       try {
         if (editing) await updateProduct({ workspaceId: workspace._id, productId: editing._id, ...body }).unwrap();
         else await createProduct({ workspaceId: workspace._id, ...body }).unwrap();
@@ -126,14 +128,14 @@ export default function AdminSection({ section, workspace }) {
   const captionMap = { products: "Add and manage the products in your workspace.", categories: "Browse the product categories used in your workspace.", inventory: "Monitor and update stock levels for your products.", orders: "Review customer orders and update fulfillment status.", customers: "Customer details are summarized from orders in this workspace.", reviews: "Read customer feedback for products in this workspace.", payments: "Payment activity and collection summary for your workspace." };
   if (!workspace) return <Paper withBorder p="xl"><Stack align="center"><Package size={28} /><Title order={3}>Create a workspace to continue</Title><Text c="dimmed">Admin tools are scoped to a workspace. Create one from the dashboard first.</Text></Stack></Paper>;
 
-  const sectionQuery = { products: productsQuery, categories: productsQuery, inventory: productsQuery, orders: ordersQuery, customers: ordersQuery, reviews: reviewsQuery, payments: paymentsQuery }[section];
+  const sectionQuery = { products: productsQuery, categories: categoryQuery, inventory: productsQuery, orders: ordersQuery, customers: ordersQuery, reviews: reviewsQuery, payments: paymentsQuery }[section];
   return <Stack gap="lg">
     <Group justify="space-between" align="flex-end" wrap="wrap"><div><Text className="admin-eyebrow">{workspace.name} · WORKSPACE</Text><Title order={1} className="admin-heading">{titleMap[section] || "Dashboard"}</Title><Text size="sm" c="dimmed">{captionMap[section]}</Text></div>
       <Group>{section === "orders" && <><TextInput placeholder="Search orders or customers" value={orderSearch} onChange={(event) => setOrderSearch(event.currentTarget.value)} leftSection={<Package size={15} />} /><Select aria-label="Filter orders by status" placeholder="All statuses" clearable data={orderStatuses.map((status) => ({ value: status, label: status }))} value={orderStatus || null} onChange={(value) => { setOrderStatus(value || ""); setOrderPage(1); }} w={155} /></>}{(["products", "inventory"].includes(section)) && <><TextInput placeholder="Search products" value={search} onChange={(event) => { setSearch(event?.currentTarget?.value || ""); setProductPage(1); }} leftSection={<Package size={15} />} /><Button color="dark" leftSection={<Plus size={16} />} onClick={openCreate}>Add product</Button></>}</Group>
     </Group>
     {sectionQuery?.isLoading ? <LoadingState label={`Loading ${titleMap[section].toLowerCase()}`} /> : sectionQuery?.isError ? <ErrorAlert title={`${titleMap[section]} could not load`} onRetry={sectionQuery.refetch} /> : <>
       {section === "products" && <>{categoryFilter && <Group justify="space-between"><Text size="sm" c="dimmed">Category: {categoryFilter}</Text><Button size="xs" variant="subtle" onClick={() => navigate("/admin/products")}>Clear category</Button></Group>}<ProductsTable products={visibleProducts} onEdit={openEdit} onRemove={removeProduct} />{(productsQuery.currentData?.totalPages || 1) > 1 && <Group justify="space-between"><Text size="xs" c="dimmed">Page {productPage} of {productsQuery.currentData.totalPages} · {productsQuery.currentData.totalProducts} products</Text><Pagination value={productPage} onChange={setProductPage} total={productsQuery.currentData.totalPages} size="sm" /></Group>}</>}
-      {section === "categories" && <CategoriesPanel categories={categories} onSelect={(name) => navigate(`/admin/products?category=${encodeURIComponent(name)}`)} />}
+      {section === "categories" && <CategoriesPanel workspaceId={workspace._id} categories={categories} onSelect={(name) => navigate(`/admin/products?category=${encodeURIComponent(name)}`)} />}
       {section === "inventory" && <><InventoryTable products={products} onUpdate={(product, stock) => updateProduct({ workspaceId: workspace._id, productId: product._id, stock }).unwrap().then(() => toast.success("Stock updated.")).catch((error) => toast.error(error?.data?.message || "Unable to update stock."))} busy={updateState.isLoading} />{(productsQuery.currentData?.totalPages || 1) > 1 && <Group justify="space-between"><Text size="xs" c="dimmed">Page {productPage} of {productsQuery.currentData.totalPages} · {productsQuery.currentData.totalProducts} products</Text><Pagination value={productPage} onChange={setProductPage} total={productsQuery.currentData.totalPages} size="sm" /></Group>}</>}
       {section === "orders" && <><OrdersTable orders={visibleOrders} onStatus={changeOrder} onView={setSelectedOrder} busy={orderState.isLoading} />{(ordersQuery.currentData?.pagination?.totalPages || 1) > 1 && <Group justify="space-between"><Text size="xs" c="dimmed">Page {orderPage} of {ordersQuery.currentData.pagination.totalPages} · {ordersQuery.currentData.pagination.total} orders</Text><Pagination value={orderPage} onChange={setOrderPage} total={ordersQuery.currentData.pagination.totalPages} size="sm" /></Group>}</>}
       {section === "customers" && <><CustomersTable customers={customers} />{(ordersQuery.currentData?.pagination?.totalPages || 1) > 1 && <Group justify="space-between"><Text size="xs" c="dimmed">Page {orderPage} of {ordersQuery.currentData.pagination.totalPages} · customers from orders</Text><Pagination value={orderPage} onChange={setOrderPage} total={ordersQuery.currentData.pagination.totalPages} size="sm" /></Group>}</>}
@@ -144,7 +146,8 @@ export default function AdminSection({ section, workspace }) {
       <TextInput label="Product name" required maxLength={160} {...formik.getFieldProps("name")} error={formik.touched.name && formik.errors.name} />
       <Textarea label="Description" required maxLength={5000} autosize minRows={3} {...formik.getFieldProps("description")} error={formik.touched.description && formik.errors.description} />
       <SimpleGrid cols={2}><NumberInput label="Price" min={0} decimalScale={2} required value={formik.values.price} onChange={(value) => formik.setFieldValue("price", value)} error={formik.touched.price && formik.errors.price} /><NumberInput label="Stock" min={0} allowDecimal={false} required value={formik.values.stock} onChange={(value) => formik.setFieldValue("stock", value)} error={formik.touched.stock && formik.errors.stock} /></SimpleGrid>
-      <TextInput label="Category" description="Enter the category label used in your catalogue." required maxLength={100} {...formik.getFieldProps("category")} error={formik.touched.category && formik.errors.category} />
+      <Select label="Category" description="Choose the department this product belongs to." required searchable data={[...new Set([...productCategories, ...categories.filter((category) => category.isActive).map((category) => category.name)])].map((name) => ({ value: name, label: name }))} value={formik.values.category || null} onChange={(value) => formik.setFieldValue("category", value || "")} error={formik.touched.category && formik.errors.category} />
+      <SimpleGrid cols={{ base: 1, sm: 2 }}><TagsInput label="Colors" placeholder="Type a color and press Enter" value={formik.values.color} onChange={(value) => formik.setFieldValue("color", value)} description="Add all available colors." /><TagsInput label="Sizes" placeholder="Type a size and press Enter" value={formik.values.size} onChange={(value) => formik.setFieldValue("size", value)} description="Add available sizes, e.g. S, M, L, XL." /></SimpleGrid>
       <TextInput label="Image URL" type="url" {...formik.getFieldProps("image")} error={formik.touched.image && formik.errors.image} />
       {formik.status && <ErrorAlert message={formik.status} />}
       <Button type="submit" color="dark" loading={createState.isLoading || updateState.isLoading || formik.isSubmitting}>{editing ? "Save changes" : "Create product"}</Button>
@@ -155,20 +158,56 @@ export default function AdminSection({ section, workspace }) {
   </Stack>;
 }
 
-function CategoriesPanel({ categories, onSelect }) {
-  if (!categories.length) return <EmptyPanel title="No categories yet" detail="Add a product and enter its category to see it here." icon={Tags} />;
-  return <Stack gap="md">
-    <Text size="sm" c="dimmed">Categories are taken from the category field on your active products.</Text>
-    <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
-      {categories.map((category) => <Paper key={category.name.toLocaleLowerCase()} withBorder radius="md" p="md">
-        <Group justify="space-between" align="flex-start" mb="md">
-          <Group gap="sm" wrap="nowrap"><Tags size={19} color="var(--mantine-color-violet-6)" /><Text fw={600} lineClamp={1}>{category.name}</Text></Group>
-          <Badge variant="light" color="violet">{category.productCount} {category.productCount === 1 ? "product" : "products"}</Badge>
-        </Group>
-        <Group justify="space-between" align="center"><Text size="sm" c="dimmed">{category.stock.toLocaleString()} units in stock</Text><Button size="xs" variant="light" color="violet" onClick={() => onSelect(category.name)}>View products</Button></Group>
-      </Paper>)}
-    </SimpleGrid>
-  </Stack>;
+function CategoriesPanel({ workspaceId, categories, onSelect }) {
+  const [modalOpen, modal] = useDisclosure(false);
+  const [editing, setEditing] = useState(null);
+  const [createCategory, createState] = useCreateWorkspaceCategoryMutation();
+  const [updateCategory, updateState] = useUpdateWorkspaceCategoryMutation();
+  const [deleteCategory] = useDeleteWorkspaceCategoryMutation();
+  const formik = useFormik({
+    enableReinitialize: true,
+    initialValues: { name: editing?.name || "", slug: editing?.slug || "", description: editing?.description || "", image: editing?.image || "", isActive: editing?.isActive ?? true },
+    validate: (values) => {
+      const errors = {};
+      if (!values.name.trim()) errors.name = "Category name is required.";
+      if (values.name.trim().length > 100) errors.name = "Use 100 characters or fewer.";
+      if (values.slug.trim().length > 120) errors.slug = "Use 120 characters or fewer.";
+      if (values.description.length > 500) errors.description = "Use 500 characters or fewer.";
+      if (values.image && !/^https?:\/\//i.test(values.image)) errors.image = "Enter a valid image URL.";
+      return errors;
+    },
+    onSubmit: async (values, actions) => {
+      const payload = { workspaceId, ...values, name: values.name.trim(), slug: values.slug.trim(), description: values.description.trim(), image: values.image.trim() };
+      try {
+        if (editing) await updateCategory({ ...payload, categoryId: editing._id }).unwrap();
+        else await createCategory(payload).unwrap();
+        toast.success(editing ? "Category updated." : "Category created.");
+        modal.close(); setEditing(null); actions.resetForm();
+      } catch (error) { actions.setStatus(error?.data?.message || "Unable to save this category."); }
+    },
+  });
+  const openCreate = () => { setEditing(null); formik.resetForm(); modal.open(); };
+  const openEdit = (category) => { setEditing(category); modal.open(); };
+  const remove = async (category) => {
+    if (!window.confirm(`Delete the ${category.name} category?`)) return;
+    try { await deleteCategory({ workspaceId, categoryId: category._id }).unwrap(); toast.success("Category deleted."); }
+    catch (error) { toast.error(error?.data?.message || "Unable to delete this category."); }
+  };
+  return <>
+    <Group justify="space-between"><Text size="sm" c="dimmed">Create and manage workspace categories. Categories with products cannot be deleted.</Text><Button color="dark" leftSection={<Plus size={16} />} onClick={openCreate}>Add category</Button></Group>
+    {!categories.length ? <EmptyPanel title="No categories yet" detail="Create your first category, then assign products to it." icon={Tags} /> : <Paper withBorder radius="md" p="md"><Table.ScrollContainer minWidth={760}><Table highlightOnHover><Table.Thead><Table.Tr><Table.Th>Category</Table.Th><Table.Th>Status</Table.Th><Table.Th>Products</Table.Th><Table.Th>Stock</Table.Th><Table.Th>Actions</Table.Th></Table.Tr></Table.Thead><Table.Tbody>{categories.map((category) => <Table.Tr key={category._id || category.slug}><Table.Td><Group gap="sm"><Tags size={17} color="var(--mantine-color-violet-6)" /><div><Text fw={600}>{category.name}</Text><Text size="xs" c="dimmed">{category.slug}</Text></div></Group></Table.Td><Table.Td><Badge color={category.isActive ? "teal" : "gray"} variant="light">{category.isActive ? "Active" : "Inactive"}</Badge></Table.Td><Table.Td>{category.productCount || 0}</Table.Td><Table.Td>{Number(category.stock || 0).toLocaleString()} units</Table.Td><Table.Td><Group gap="xs" wrap="nowrap"><Button size="xs" variant="light" onClick={() => onSelect(category.name)}>Products</Button>{category._id && <><Button size="xs" variant="light" color="dark" onClick={() => openEdit(category)}>Edit</Button><Button size="xs" variant="subtle" color="red" onClick={() => remove(category)}>Delete</Button></>}</Group></Table.Td></Table.Tr>)}</Table.Tbody></Table></Table.ScrollContainer></Paper>}
+    <Modal opened={modalOpen} onClose={() => { modal.close(); setEditing(null); formik.resetForm(); }} title={editing ? "Edit category" : "Create category"} centered radius="lg">
+      <form onSubmit={formik.handleSubmit}><Stack>
+        <TextInput label="Name" required maxLength={100} {...formik.getFieldProps("name")} error={formik.touched.name && formik.errors.name} />
+        <TextInput label="Slug" description="Optional. Generated from the name when empty." maxLength={120} {...formik.getFieldProps("slug")} error={formik.touched.slug && formik.errors.slug} />
+        <Textarea label="Description" maxLength={500} autosize minRows={2} {...formik.getFieldProps("description")} error={formik.touched.description && formik.errors.description} />
+        <TextInput label="Image URL" type="url" {...formik.getFieldProps("image")} error={formik.touched.image && formik.errors.image} />
+        <Switch label="Category is active" checked={formik.values.isActive} onChange={(event) => formik.setFieldValue("isActive", event.currentTarget.checked)} />
+        {formik.status && <ErrorAlert message={formik.status} />}
+        <Button type="submit" color="dark" loading={createState.isLoading || updateState.isLoading || formik.isSubmitting}>{editing ? "Save category" : "Create category"}</Button>
+      </Stack></form>
+    </Modal>
+  </>;
 }
 
 function ProductsTable({ products, onEdit, onRemove }) {

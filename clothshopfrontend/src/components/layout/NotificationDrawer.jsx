@@ -21,10 +21,12 @@ import {
   Bell,
   Check,
   CheckCheck,
+  ChevronDown,
   Gift,
   MoreHorizontal,
   ShoppingBag,
   Trash2,
+  X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -38,7 +40,9 @@ import {
 } from "../../redux/auth/notificationApi";
 
 const relativeTime = (value) => {
-  const elapsed = Math.max(0, Date.now() - new Date(value).getTime());
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return "Date unavailable";
+  const elapsed = Math.max(0, Date.now() - timestamp);
   const minutes = Math.floor(elapsed / 60000);
   if (minutes < 1) return "Just now";
   if (minutes < 60)
@@ -47,6 +51,27 @@ const relativeTime = (value) => {
   if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
   const days = Math.floor(hours / 24);
   return `${days} ${days === 1 ? "day" : "days"} ago`;
+};
+
+const groupNotificationsByDate = (notifications) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const groups = [];
+  notifications.forEach((notification) => {
+    const date = new Date(notification.createdAt);
+    const day = new Date(date);
+    day.setHours(0, 0, 0, 0);
+    const label = !Number.isFinite(day.getTime()) ? "Earlier" : day.getTime() === today.getTime() ? "Today" : day.getTime() === yesterday.getTime() ? "Yesterday" : new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
+    let group = groups[groups.length - 1];
+    if (!group || group.label !== label) {
+      group = { label, items: [] };
+      groups.push(group);
+    }
+    group.items.push(notification);
+  });
+  return groups;
 };
 
 const DeliveryActions = ({ notificationId }) => {
@@ -113,7 +138,8 @@ const NotificationDrawer = ({ open, handleClose, signedIn, query }) => {
   const filteredNotifications = notifications.filter((notification) =>
     activeTab === "all" ||
     (activeTab === "read" ? notification.isRead : !notification.isRead),
-  );
+  ).sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
+  const notificationGroups = groupNotificationsByDate(filteredNotifications);
 
   return (
     <CommonDrawer
@@ -121,9 +147,9 @@ const NotificationDrawer = ({ open, handleClose, signedIn, query }) => {
       handleClose={handleClose}
       title={(
         <Group justify="space-between" wrap="nowrap" style={{ width: "100%" }}>
-          <Text fw={600}>Your notifications</Text>
+          <Text fw={600}>Notifications</Text>
           <MantineMenu position="bottom-end" withinPortal>
-            <MantineMenu.Target><ActionIcon variant="subtle" color="gray" aria-label="Notification actions"><MoreHorizontal size={19} /></ActionIcon></MantineMenu.Target>
+            <MantineMenu.Target><ActionIcon variant="subtle" color="gray" aria-label="More notification actions"><MoreHorizontal size={18} /></ActionIcon></MantineMenu.Target>
             <MantineMenu.Dropdown>
               <MantineMenu.Item leftSection={<CheckCheck size={15} />} disabled={!unreadCount || markingAllRead} onClick={() => markAllRead().unwrap().then(() => toast.success("All notifications marked as read.")).catch((error) => toast.error(error?.data?.message || "Unable to update notifications."))}>Mark all as read</MantineMenu.Item>
               <MantineMenu.Item color="red" leftSection={<Trash2 size={15} />} disabled={!notifications.length || removingAll} onClick={() => removeAllNotifications().unwrap().then(() => toast.success("All notifications removed.")).catch((error) => toast.error(error?.data?.message || "Unable to remove notifications."))}>Remove all</MantineMenu.Item>
@@ -131,6 +157,7 @@ const NotificationDrawer = ({ open, handleClose, signedIn, query }) => {
           </MantineMenu>
         </Group>
       )}
+      closeButtonProps={{ "aria-label": "Close notifications", color: "gray", variant: "subtle", size: "sm", icon: <X size={17} /> }}
       width="min(24rem, 100vw)"
     >
       {!signedIn ? (
@@ -165,16 +192,18 @@ const NotificationDrawer = ({ open, handleClose, signedIn, query }) => {
         </Stack>
       ) : (
         <Tabs value={activeTab} onChange={setActiveTab} style={{ marginInline: "calc(-1 * var(--mantine-spacing-md))" }}>
-          <Tabs.List grow style={{ minHeight: 46, flexWrap: "nowrap" }} aria-label="Filter notifications">
+          <Tabs.List grow style={{ minHeight: 42, flexWrap: "nowrap" }} aria-label="Filter notifications">
             {["all", "read", "unread"].map((tab) => (
-              <Tabs.Tab key={tab} value={tab} style={{ minHeight: 46, padding: "12px 16px", fontSize: "var(--mantine-font-size-sm)", fontWeight: 500, lineHeight: 1.4 }}>
-                {tab.charAt(0).toUpperCase() + tab.slice(1)}
+              <Tabs.Tab key={tab} value={tab} style={{ minHeight: 42, padding: "10px 14px", fontSize: "var(--mantine-font-size-sm)", fontWeight: 500, lineHeight: 1.4 }}>
+                {tab.charAt(0).toUpperCase() + tab.slice(1)}{tab === "unread" && unreadCount > 0 ? ` (${unreadCount})` : ""}
               </Tabs.Tab>
             ))}
           </Tabs.List>
           <Tabs.Panel value={activeTab}>
             <Stack gap="sm" p="sm">
-            {filteredNotifications.map((notification) => {
+            {notificationGroups.map((group) => <Stack key={group.label} gap="xs">
+              <Group gap={6} px={2} mt="xs"><ChevronDown size={13} color="var(--mantine-color-dimmed)" /><Text size="xs" fw={650}>{group.label}</Text></Group>
+              {group.items.map((notification) => {
               const Icon =
                 notification.type === "offer"
                   ? Gift
@@ -196,26 +225,27 @@ const NotificationDrawer = ({ open, handleClose, signedIn, query }) => {
                     display: "flex",
                     alignItems: "flex-start",
                     gap: 12,
-                    padding: "14px 12px",
-                    boxShadow: "0 5px 14px rgba(32, 28, 45, 0.07)",
+                    padding: "9px 9px",
+                    borderColor: "var(--mantine-color-default-border)",
+                    boxShadow: "0 3px 9px rgba(32, 28, 45, 0.06)",
                     background: unread
                       ? colorScheme === "dark" ? "var(--mantine-color-dark-5)" : "var(--mantine-color-blue-0)"
                       : "var(--mantine-color-body)",
                   }}
                 >
-                  <Box style={{ flexShrink: 0, paddingTop: 3 }}>
-                    <Icon size={22} strokeWidth={1.8} />
+                  <Box style={{ flexShrink: 0, paddingTop: 2 }}>
+                    <ThemeIcon size={25} radius="xl" variant="light" color={notification.type === "offer" ? "pink" : notification.type === "order" ? "blue" : "teal"}><Icon size={13} strokeWidth={1.8} /></ThemeIcon>
                   </Box>
                   <Box style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
                     <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
                       <Text size="sm" fw={500} lh={1.45}>{notification.title}</Text>
-                      <MantineMenu position="bottom-end" withinPortal>
+                      <Group gap={2} wrap="nowrap"><MantineMenu position="bottom-end" withinPortal>
                         <MantineMenu.Target><ActionIcon size="sm" variant="subtle" color="gray" aria-label={`Actions for ${notification.title}`}><MoreHorizontal size={17} /></ActionIcon></MantineMenu.Target>
                         <MantineMenu.Dropdown>
                           <MantineMenu.Item leftSection={<Check size={15} />} disabled={!unread} onClick={() => markRead(notification._id).unwrap().catch((error) => toast.error(error?.data?.message || "Unable to mark notification as read."))}>Mark as read</MantineMenu.Item>
                           <MantineMenu.Item color="red" leftSection={<Trash2 size={15} />} onClick={() => removeNotification(notification._id).unwrap().catch((error) => toast.error(error?.data?.message || "Unable to remove notification."))}>Remove</MantineMenu.Item>
                         </MantineMenu.Dropdown>
-                      </MantineMenu>
+                      </MantineMenu><ActionIcon size="sm" variant="subtle" color="gray" aria-label={`Remove ${notification.title}`} onClick={() => removeNotification(notification._id).unwrap().catch((error) => toast.error(error?.data?.message || "Unable to remove notification."))}><X size={16} /></ActionIcon></Group>
                     </Group>
                     <Text size="xs" c="dimmed" mt={3}>
                       {unread && (
@@ -241,8 +271,8 @@ const NotificationDrawer = ({ open, handleClose, signedIn, query }) => {
                       <Text
                         size="xs"
                         c="dimmed"
-                        mt={7}
-                        lh={1.6}
+                        mt={4}
+                        lh={1.4}
                         style={{ whiteSpace: "pre-line" }}
                       >
                         {notification.message}
@@ -264,7 +294,8 @@ const NotificationDrawer = ({ open, handleClose, signedIn, query }) => {
                   </Box>
                 </Paper>
               );
-            })}
+              })}
+            </Stack>)}
             {filteredNotifications.length === 0 && (
               <Stack align="center" ta="center" py={48}>
                 <ThemeIcon size={56} radius="xl" variant="light" color="gray">

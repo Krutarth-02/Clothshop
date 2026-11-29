@@ -113,7 +113,7 @@ const AuthLayout = ({ title, description, children, compact = false }) => {
                 minHeight: 44,
               }}
             >
-              <ArrowLeft size={16} /> Back to HIFASHOPNHUB
+              <ArrowLeft size={16} /> Back to HiFashionHub
             </Anchor>
             <Reveal
               w="100%"
@@ -123,7 +123,7 @@ const AuthLayout = ({ title, description, children, compact = false }) => {
               style={{ minWidth: 0 }}
             >
               <Text size="xs" c="dimmed" mb={compact ? 8 : "lg"} style={{ letterSpacing: 2 }}>
-                WELCOME TO HIFASHOPNHUB
+                WELCOME TO HiFashionHub
               </Text>
               <Title
                 order={1}
@@ -148,7 +148,7 @@ const AuthLayout = ({ title, description, children, compact = false }) => {
               maw={440}
               mx="auto"
             >
-              HIFASHOPNHUB &copy; {new Date().getFullYear()} · Individual by
+              HiFashionHub &copy; {new Date().getFullYear()} · Individual by
               design.
             </Text>
           </Stack>

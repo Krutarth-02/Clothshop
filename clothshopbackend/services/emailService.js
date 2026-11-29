@@ -18,7 +18,7 @@ const sendEmail = async (to, subject, otp) => {
       to,
       subject,
       html: `
-        <h5>HIFASHOPNHUB Password Reset</h5>
+        <h5>HiFashionHub Password Reset</h5>
         <h4>${otp}</h4>
         <p>This OTP will expire in 5 minutes.</p>
       `,
@@ -48,11 +48,11 @@ const sendContactEmail = async ({ name, email, subject, message }) => {
       socketTimeout: 15000,
     });
     const result = await transporter.sendMail({
-      from: { name: "HIFASHOPNHUB Contact", address: sender },
+      from: { name: "HiFashionHub Contact", address: sender },
       to: recipient,
       replyTo: { name, address: email },
-      subject: `[HIFASHOPNHUB] ${subject}`,
-      text: `New customer message\n\nName: ${name}\nEmail: ${email}\nSubject: ${subject}\n\n${message}\n\nSent through the HIFASHOPNHUB Contact Us form.`,
+      subject: `[HiFashionHub] ${subject}`,
+      text: `New customer message\n\nName: ${name}\nEmail: ${email}\nSubject: ${subject}\n\n${message}\n\nSent through the HiFashionHub Contact Us form.`,
       disableFileAccess: true,
       disableUrlAccess: true,
     });

@@ -15,6 +15,11 @@ const {
 
   updateProfilePicture,
   removeProfilePicture,
+  listAddresses,
+  createAddress,
+  updateAddress,
+  setDefaultAddress,
+  deleteAddress,
 } = require("../controllers/user.controller");
 const authMiddleware = require("../middlewares/auth.middleware");
 const { apiLimiter } = require("../middlewares/rateLimiter.middleware");
@@ -29,15 +34,20 @@ router
   .put("/update-profile", authMiddleware, updateProfile)
   .delete("/account", authMiddleware, apiLimiter, deleteAccount)
   .patch("/change-password", authMiddleware, changePassword)
-  .post("/admins", authorizeRoles("superadmin"), createAdmin)
-  .get("/", authorizeRoles("superadmin"), getAllUsers)
-  .patch("/:userId/role", authorizeRoles("superadmin"), updateUserRole)
-  .patch("/:userId/status", authorizeRoles("superadmin"), updateUserStatus)
+  .post("/admins", authMiddleware, authorizeRoles("superadmin"), createAdmin)
+  .get("/", authMiddleware, authorizeRoles("superadmin"), getAllUsers)
+  .patch("/:userId/role", authMiddleware, authorizeRoles("superadmin"), updateUserRole)
+  .patch("/:userId/status", authMiddleware, authorizeRoles("superadmin"), updateUserStatus)
+  .get("/addresses", authMiddleware, authorizeRoles("user"), listAddresses)
+  .post("/addresses", authMiddleware, authorizeRoles("user"), createAddress)
+  .put("/addresses/:addressId", authMiddleware, authorizeRoles("user"), updateAddress)
+  .patch("/addresses/:addressId/default", authMiddleware, authorizeRoles("user"), setDefaultAddress)
+  .delete("/addresses/:addressId", authMiddleware, authorizeRoles("user"), deleteAddress)
   // Profile picture upload/update
   .patch(
     "/profile/picture",
     authMiddleware,
-    upload.single("profilePicture"),
+    upload.single("image"),
     updateProfilePicture,
   )
 

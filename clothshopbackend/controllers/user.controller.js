@@ -390,14 +390,8 @@ const getAllUsers = async (req, res) => {
       filter.role = role;
     }
 
-    // Filter by active status
-    if (status === "active") {
-      filter.isActive = true;
-    }
-
-    if (status === "blocked") {
-      filter.isActive = false;
-    }
+    if (status === "active") filter.status = "active";
+    if (["blocked", "suspended"].includes(status)) filter.status = "suspended";
 
     const [users, total] = await Promise.all([
       User.find(filter)
@@ -444,7 +438,7 @@ const updateUserStatus = async (req, res) => {
       });
     }
 
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).select("+sessionVersion");
 
     if (!user) {
       return res.status(404).json({
@@ -459,7 +453,8 @@ const updateUserStatus = async (req, res) => {
       });
     }
 
-    user.isActive = isActive;
+    user.status = isActive ? "active" : "suspended";
+    user.sessionVersion = (user.sessionVersion || 0) + 1;
 
     await user.save();
 
@@ -588,9 +583,9 @@ exports.updateProfilePicture = async (req, res) => {
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
     // Cloudinary upload is intentionally disabled; Multer stores this image locally.
-    user.profilePicture = { url: `/uploads/${uploadedFilename}`, publicId: "" };
+    user.image = `/uploads/${uploadedFilename}`;
     await user.save();
-    return res.status(200).json({ success: true, message: "Profile picture updated successfully", data: { profilePicture: user.profilePicture } });
+    return res.status(200).json({ success: true, message: "Profile image updated successfully", data: { image: user.image } });
   } catch (error) {
     return res.status(500).json({ success: false, message: "Profile picture upload failed" });
   }
@@ -611,10 +606,7 @@ exports.removeProfilePicture = async (req, res) => {
       });
     }
 
-    user.profilePicture = {
-      url: "",
-      publicId: "",
-    };
+    user.image = "";
 
     await user.save();
 
@@ -644,3 +636,79 @@ module.exports = {
 };
 module.exports.updateProfilePicture = exports.updateProfilePicture;
 module.exports.removeProfilePicture = exports.removeProfilePicture;
+
+const normalizeAddress = (body = {}) => {
+  const address = {};
+  for (const field of ["label", "fullName", "phone", "addressLine", "city", "state", "pincode", "country"]) {
+    const value = body[field] ?? (field === "country" ? "India" : field === "label" ? "Home" : "");
+    if (typeof value !== "string") throw new BadRequestError("Address fields must be text.");
+    address[field] = value.trim();
+  }
+  for (const field of ["fullName", "phone", "addressLine", "city", "state", "pincode", "country"])
+    if (!address[field]) throw new BadRequestError("Complete all required address fields.");
+  if (address.label.length > 40 || address.fullName.length > 200 || address.phone.length > 30 || address.addressLine.length > 300 || address.city.length > 100 || address.state.length > 100 || address.pincode.length > 20 || address.country.length > 100)
+    throw new BadRequestError("One or more address fields are too long.");
+  return address;
+};
+
+module.exports.listAddresses = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.userId).select("addresses");
+    if (!user) return next(new UnauthorizedError("Account no longer exists."));
+    return res.json({ success: true, data: user.addresses });
+  } catch (error) { next(error); }
+};
+
+module.exports.createAddress = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.userId);
+    if (!user) return next(new UnauthorizedError("Account no longer exists."));
+    const address = normalizeAddress(req.body);
+    address.isDefault = Boolean(req.body?.isDefault) || user.addresses.length === 0;
+    if (address.isDefault) user.addresses.forEach((entry) => { entry.isDefault = false; });
+    user.addresses.push(address);
+    await user.save();
+    return res.status(201).json({ success: true, message: "Address saved.", data: user.addresses[user.addresses.length - 1] });
+  } catch (error) { next(error); }
+};
+
+module.exports.updateAddress = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.userId);
+    if (!user) return next(new UnauthorizedError("Account no longer exists."));
+    const address = user.addresses.id(req.params.addressId);
+    if (!address) return res.status(404).json({ success: false, message: "Address not found." });
+    const updated = normalizeAddress(req.body);
+    const makeDefault = Boolean(req.body?.isDefault) || address.isDefault;
+    Object.assign(address, updated, { isDefault: makeDefault });
+    if (makeDefault) user.addresses.forEach((entry) => { entry.isDefault = entry._id.equals(address._id); });
+    await user.save();
+    return res.json({ success: true, message: "Address updated.", data: address });
+  } catch (error) { next(error); }
+};
+
+module.exports.setDefaultAddress = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.userId);
+    if (!user) return next(new UnauthorizedError("Account no longer exists."));
+    const address = user.addresses.id(req.params.addressId);
+    if (!address) return res.status(404).json({ success: false, message: "Address not found." });
+    user.addresses.forEach((entry) => { entry.isDefault = entry._id.equals(address._id); });
+    await user.save();
+    return res.json({ success: true, message: "Default address updated.", data: address });
+  } catch (error) { next(error); }
+};
+
+module.exports.deleteAddress = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.userId);
+    if (!user) return next(new UnauthorizedError("Account no longer exists."));
+    const address = user.addresses.id(req.params.addressId);
+    if (!address) return res.status(404).json({ success: false, message: "Address not found." });
+    const wasDefault = address.isDefault;
+    user.addresses.pull({ _id: address._id });
+    if (wasDefault && user.addresses.length) user.addresses[0].isDefault = true;
+    await user.save();
+    return res.json({ success: true, message: "Address removed.", data: user.addresses });
+  } catch (error) { next(error); }
+};

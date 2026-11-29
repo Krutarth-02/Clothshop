@@ -17,7 +17,7 @@ const BrandLogo = ({ iconSize = { base: 34, sm: 40 }, showTagline = true, ...pro
           lh={1}
           style={{ letterSpacing: "-.025em", whiteSpace: "nowrap" }}
         >
-          HIFASHOPNHUB
+          HiFashionHub
         </Text>
         {showTagline && <Text
           size="7px"

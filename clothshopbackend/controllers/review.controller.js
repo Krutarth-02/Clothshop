@@ -130,7 +130,7 @@ const getProductReviews = async (req, res) => {
 
     const [reviews, total, ratingStats] = await Promise.all([
       Review.find(filter)
-        .populate("user", "fullName profilePicture")
+        .populate("user", "fullName image")
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit),

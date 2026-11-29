@@ -49,6 +49,8 @@ export default function Checkout() {
   const [orderError, setOrderError] = useState("");
   const submitting = useRef(false);
   const user = profileResponse?.data;
+  const savedAddresses = Array.isArray(user?.addresses) ? user.addresses : [];
+  const defaultAddress = savedAddresses.find((address) => address.isDefault) || savedAddresses[0] || {};
   const lastAddress = orderResponse?.data?.[0]?.shippingAddress || {};
   const cart = cartResponse?.cart;
   const cartItems = cart?.items || [];
@@ -76,13 +78,13 @@ export default function Checkout() {
   const formik = useFormik({
     enableReinitialize: true,
     initialValues: {
-      fullName: user?.fullName || lastAddress.fullName || "",
-      phone: user?.phone || lastAddress.phone || "",
-      addressLine: lastAddress.addressLine || "",
-      city: user?.city || lastAddress.city || "",
-      state: lastAddress.state || "",
-      pincode: lastAddress.pincode || "",
-      country: lastAddress.country || user?.country || "India",
+      fullName: defaultAddress.fullName || user?.fullName || lastAddress.fullName || "",
+      phone: defaultAddress.phone || user?.phone || lastAddress.phone || "",
+      addressLine: defaultAddress.addressLine || lastAddress.addressLine || "",
+      city: defaultAddress.city || user?.city || lastAddress.city || "",
+      state: defaultAddress.state || lastAddress.state || "",
+      pincode: defaultAddress.pincode || lastAddress.pincode || "",
+      country: defaultAddress.country || lastAddress.country || user?.country || "India",
     },
     validate: validateDetails,
     onSubmit: () => { setOrderError(""); setStep(1); },
@@ -160,6 +162,7 @@ export default function Checkout() {
                 {step === 0 ? (
                   <form onSubmit={formik.handleSubmit} noValidate>
                     <Stack gap="lg">
+                      {savedAddresses.length > 0 && <Stack gap="xs"><Text size="sm" fw={600}>Use a saved address</Text><SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">{savedAddresses.map((address) => <Paper key={address._id} withBorder p="sm" radius="sm"><Stack gap={6}><Group justify="space-between"><Text size="sm" fw={600}>{address.label}</Text>{address.isDefault && <Badge size="xs" color="teal" variant="light">Default</Badge>}</Group><Text size="xs" c="dimmed" lineClamp={2}>{address.addressLine}, {address.city}, {address.state} {address.pincode}</Text><Button size="compact-xs" variant="subtle" color="dark" onClick={() => formik.setValues({ fullName: address.fullName, phone: address.phone, addressLine: address.addressLine, city: address.city, state: address.state, pincode: address.pincode, country: address.country || "India" })}>Deliver here</Button></Stack></Paper>)}</SimpleGrid></Stack>}
                       <div><Title order={2} size="h3">Delivery details</Title><Text size="sm" c="dimmed" mt={4}>Saved name, phone, and city are filled from your account. Your latest order address is reused when available.</Text></div>
                       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                         {addressFields.map(({ name, ...props }) => <TextInput key={name} {...props} {...fieldProps(name)} required />)}

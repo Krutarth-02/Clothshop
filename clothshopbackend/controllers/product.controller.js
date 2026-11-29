@@ -32,7 +32,7 @@ const syncProduct = async (productId) => {
 // 1. CREATE PRODUCT - ADMIN
 const createProduct = async (req, res) => {
   try {
-    const { name, description, price, stock, category, images, image, workspace } =
+    const { name, description, price, stock, category, images, image, color, size, workspace } =
       req.body;
 
     if (
@@ -88,6 +88,8 @@ const createProduct = async (req, res) => {
       price: Number(price),
       stock: Number(stock),
       category,
+      color: Array.isArray(color) ? [...new Set(color.map((value) => String(value).trim()).filter(Boolean))] : [],
+      size: Array.isArray(size) ? [...new Set(size.map((value) => String(value).trim()).filter(Boolean))] : [],
       image: typeof image === "string" ? image.trim() : Array.isArray(images) ? String(images[0] || "").trim() : "",
       isActive: true,
       workspace: workspaceData._id,
@@ -345,6 +347,8 @@ const updateProduct = async (req, res) => {
       "category",
       "image",
       "images",
+      "color",
+      "size",
     ];
 
     const updates = {};
@@ -395,6 +399,15 @@ const updateProduct = async (req, res) => {
     }
 
     if (updates.category !== undefined) updates.category = updates.category.trim();
+
+    for (const field of ["color", "size"]) {
+      if (updates[field] !== undefined) {
+        if (!Array.isArray(updates[field]) || updates[field].some((value) => typeof value !== "string")) {
+          return res.status(400).json({ success: false, message: `${field} must be a list of text values` });
+        }
+        updates[field] = [...new Set(updates[field].map((value) => value.trim()).filter(Boolean))];
+      }
+    }
 
     if (updates.images !== undefined && !Array.isArray(updates.images)) {
       return res.status(400).json({

@@ -64,7 +64,7 @@ const Login = () => {
     <AuthLayout
       compact
       title="Welcome back."
-      description="Sign in to manage your account and continue exploring HIFASHOPNHUB."
+      description="Sign in to manage your account and continue exploring HiFashionHub."
     >
       <form onSubmit={formik.handleSubmit}>
         <Stack gap={14}>

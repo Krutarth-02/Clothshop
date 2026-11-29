@@ -52,7 +52,7 @@ const Register = () => {
   return (
     <AuthLayout
       title="Create your account."
-      description="Join HIFASHOPNHUB to manage your profile and view your purchase information in one place."
+      description="Join HiFashionHub to manage your profile and view your purchase information in one place."
     >
       <form onSubmit={formik.handleSubmit}>
         <Stack gap={20}>

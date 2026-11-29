@@ -413,7 +413,7 @@ const Home = () => {
             </Grid.Col>
             <Grid.Col span={{ base: 12, md: 6 }}>
               <Text size="xs" c="dimmed" mb={25} style={{ letterSpacing: 2 }}>
-                ABOUT HIFASHOPNHUB
+                ABOUT HiFashionHub
               </Text>
               <Title
                 order={2}
@@ -447,7 +447,7 @@ const Home = () => {
                 display="inline-block"
                 underline="always"
               >
-                More about HIFASHOPNHUB <ArrowUpRight size={15} />
+                More about HiFashionHub <ArrowUpRight size={15} />
               </Anchor>
             </Grid.Col>
           </Grid>

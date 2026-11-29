@@ -14,7 +14,7 @@ const getMyNotifications = async (req, res) => {
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
-        .populate("actor", "fullName profilePicture"),
+        .populate("actor", "fullName image"),
 
       Notification.countDocuments(filter),
 

@@ -1,4 +1,4 @@
-// HIFASHOPNHUB customer information. Update service terms when store policies are confirmed.
+// HiFashionHub customer information. Update service terms when store policies are confirmed.
 export const guidancePages = [
   {
     "path": "/help",
@@ -18,7 +18,7 @@ export const guidancePages = [
   {
     "path": "/how-to-shop",
     "title": "How to shop",
-    "summary": "From your first search to your final selection, find your way around HIFASHOPNHUB.",
+    "summary": "From your first search to your final selection, find your way around HiFashionHub.",
     "sections": [
       {
         "title": "1. Find your next favourite",
@@ -97,7 +97,7 @@ export const guidancePages = [
       {
         "title": "Delivery information",
         "paragraphs": [
-          "Check the delivery information supplied with a confirmed purchase for the destination, charges and estimated arrival. Delivery times and coverage have not yet been published for HIFASHOPNHUB."
+          "Check the delivery information supplied with a confirmed purchase for the destination, charges and estimated arrival. Delivery times and coverage have not yet been published for HiFashionHub."
         ]
       },
       {
@@ -322,7 +322,7 @@ export const guidancePages = [
   {
     "path": "/terms",
     "title": "Website terms",
-    "summary": "Please read these terms when using HIFASHOPNHUB.",
+    "summary": "Please read these terms when using HiFashionHub.",
     "sections": [
       {
         "title": "Your account",

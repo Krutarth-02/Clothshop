@@ -3,7 +3,7 @@ import { useFormik } from "formik";
 import { ActionIcon, Badge, Button, Drawer, Group, Image, Menu as MantineMenu, Modal, Paper, SimpleGrid, Stack, Table, Text, TextInput, Textarea, ThemeIcon, Title } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useDispatch } from "react-redux";
-import { Boxes, Bell, Check, CheckCheck, ChevronDown, CreditCard, CircleDollarSign, LayoutDashboard, LogOut, Menu, MoreHorizontal, Package, Plus, Search, Settings, ShieldCheck, ShoppingBag, Star, Store, Tags, Trash2, UserRound, UserRoundSearch, Users, Warehouse } from "lucide-react";
+import { Boxes, Bell, Check, CheckCheck, ChevronDown, CreditCard, CircleDollarSign, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal, Package, Plus, Search, Settings, ShieldCheck, ShoppingBag, Star, Store, Sun, Tags, Trash2, UserRound, UserRoundSearch, Users, Warehouse } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import ErrorAlert from "../../components/common/ErrorAlert";
@@ -37,10 +37,24 @@ const adminOverviewStyles = `
 .admin-overview-status-hole{display:grid;width:72px;height:72px;place-content:center;border-radius:50%;background:#fff;text-align:center}
 .admin-overview-legend{display:grid;gap:7px}.admin-overview-legend-row{display:flex;align-items:center;justify-content:space-between;gap:7px;color:#777580;font-size:10px}.admin-overview-dot{width:7px;height:7px;border-radius:50%}
 .admin-overview-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 16px;border:1px solid #eee8fb;border-radius:10px;background:#f8f5ff}
+.admin-topbar{justify-content:flex-start;gap:22px}.admin-topbar-context{display:flex;flex:0 0 auto;align-items:center;gap:9px;white-space:nowrap}.admin-topbar-brand-mark{display:grid;width:28px;height:28px;place-items:center;border-radius:7px;color:#fff;background:#7448e8}.admin-topbar-brand{color:#24232b;font-size:13px;font-weight:700;letter-spacing:-.25px}.admin-topbar-divider{width:1px;height:22px;background:#ebe9f1}.admin-topbar-page{color:#34313c;font-size:14px;font-weight:650}.admin-search{width:min(320px,34vw);margin-left:auto}.admin-top-actions{flex:0 0 auto}
+.admin-dashboard{padding:0}.admin-sidebar{inset:0 auto 0 0;border-radius:0}.admin-main{min-height:100vh;border-radius:0}
+.admin-dashboard[data-theme="dark"] .admin-topbar-brand,.admin-dashboard[data-theme="dark"] .admin-topbar-page{color:#f3f1f8}.admin-dashboard[data-theme="dark"] .admin-topbar-divider{background:#393742}
 @media(max-width:1250px){.admin-overview-bottom{grid-template-columns:minmax(0,1.25fr) minmax(220px,.9fr)}.admin-overview-status-card{grid-column:1/-1}}
 @media(max-width:1000px){.admin-overview-top{grid-template-columns:minmax(0,1fr)}.admin-overview-bottom{grid-template-columns:minmax(0,1fr) minmax(220px,.85fr)}.admin-overview-status-card{grid-column:auto}}
-@media(max-width:820px){.admin-overview-top,.admin-overview-bottom{grid-template-columns:1fr}.admin-overview-status-card{grid-column:auto}}
+@media(max-width:820px){.admin-overview-top,.admin-overview-bottom{grid-template-columns:1fr}.admin-overview-status-card{grid-column:auto}.admin-topbar{gap:10px}.admin-topbar-brand{display:none}.admin-search{width:auto;flex:1;margin-left:0}}
 @media(max-width:820px){.admin-main{width:100%;margin-left:0}}
+.admin-dashboard[data-theme="dark"]{--admin-ink:#f3f1f8;--admin-muted:#aaa8b4;--admin-line:#393742;background:#111116;color:var(--admin-ink)}
+.admin-dashboard[data-theme="dark"] .admin-sidebar,.admin-dashboard[data-theme="dark"] .admin-main{background:#1a1921;color:#f3f1f8;border-color:#34323d}
+.admin-dashboard[data-theme="dark"] .admin-sidebar{box-shadow:0 8px 26px #0005}
+.admin-dashboard[data-theme="dark"] .admin-brand,.admin-dashboard[data-theme="dark"] .admin-nav-link{color:#d1cfda}
+.admin-dashboard[data-theme="dark"] .admin-nav-link:hover{background:#292733;color:#fff}
+.admin-dashboard[data-theme="dark"] .admin-nav-link.active{background:#342a4c;color:#d8c7ff}
+.admin-dashboard[data-theme="dark"] .admin-overview-card,.admin-dashboard[data-theme="dark"] .admin-overview-status-hole,.admin-dashboard[data-theme="dark"] .admin-panel,.admin-dashboard[data-theme="dark"] .admin-stat-card,.admin-dashboard[data-theme="dark"] .admin-content .mantine-Paper-root{background:#211f29!important;color:#f3f1f8;border-color:#393742}
+.admin-dashboard[data-theme="dark"] .admin-overview-banner{background:#2d263a;border-color:#45395c}
+.admin-dashboard[data-theme="dark"] .admin-overview-gridline{stroke:#3b3944}
+.admin-dashboard[data-theme="dark"] .admin-overview-table td,.admin-dashboard[data-theme="dark"] .admin-overview-table th{border-color:#393742;color:#d1cfda}
+.admin-dashboard[data-theme="dark"] .mantine-Table-tbody tr:hover{background:#292733}
 `;
 
 const initialValues = { name: "", slug: "", description: "", logo: "" };
@@ -55,8 +69,9 @@ const navItems = [
   { label: "Reviews", icon: Star, section: "reviews" },
   { label: "Payments", icon: CreditCard, section: "payments" },
 ];
+const adminPageLabels = { dashboard: "Dashboard", orders: "Orders", products: "Products", categories: "Categories", customers: "Customers", inventory: "Inventory", reviews: "Reviews", payments: "Payments" };
 
-export default function AdminDashboard() {
+export default function AdminDashboard({ colorScheme = "light", toggleColorScheme = () => {} }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { section: routeSection } = useParams();
@@ -138,10 +153,10 @@ export default function AdminDashboard() {
     navigate("/admin/login", { replace: true });
   };
   return (
-    <div className="admin-dashboard">
+    <div className="admin-dashboard" data-theme={colorScheme}>
       <style>{adminDashboardStyles + adminOverviewStyles}</style>
       <aside className={`admin-sidebar${sidebarOpen ? " is-open" : ""}`}>
-        <Link to="/admin" className="admin-brand"><span className="admin-brand-mark"><Boxes size={19} /></span><span>clothshop</span></Link>
+        <Link to="/admin" className="admin-brand"><span className="admin-brand-mark"><Boxes size={19} /></span><span>HiFashionHub</span></Link>
         <div className="admin-nav-label">GENERAL</div>
         <nav className="admin-nav" aria-label="Admin navigation">
           {navItems.map(({ label, icon, section }) => <Link key={label} to={section === "dashboard" ? "/admin" : `/admin/${section}`} onClick={() => setSidebarOpen(false)} className={`admin-nav-link${activeSection === section ? " active" : ""}`}>{createElement(icon, { size: 18, strokeWidth: 1.8 })}<span>{label}</span></Link>)}
@@ -157,12 +172,14 @@ export default function AdminDashboard() {
       <main className="admin-main">
         <header className="admin-topbar">
           <Button className="admin-mobile-menu" variant="subtle" color="dark" onClick={() => setSidebarOpen((value) => !value)} aria-label="Toggle admin menu"><Menu size={20} /></Button>
-          <div className="admin-search"><Search size={17} /><input aria-label="Search products" placeholder="Search products" onKeyDown={(event) => { if (event.key === "Enter") document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }} /></div>
-          <Group gap={10} className="admin-top-actions"><span className="admin-top-workspace">{selectedWorkspace?.name || "Admin workspace"}</span><Button variant="subtle" color="gray" aria-label={`Notifications${unreadNotifications.length ? `, ${unreadNotifications.length} unread` : ""}`} onClick={() => setNotificationsOpen(true)} leftSection={<Bell size={17} />}>{unreadNotifications.length > 0 && <Badge size="xs" color="violet" circle>{unreadNotifications.length}</Badge>}</Button><ActionMenu label={admin?.fullName || "Administrator account"} radius="md" items={[
+          <div className="admin-topbar-context"><span className="admin-topbar-brand-mark"><Boxes size={16} /></span><span className="admin-topbar-brand">HiFashionHub</span><span className="admin-topbar-divider" /><span className="admin-topbar-page">{adminPageLabels[activeSection] || "Dashboard"}</span></div>
+          <div className="admin-search"><Search size={17} /><input aria-label="Search products" placeholder="Search stock, orders, products" onKeyDown={(event) => { if (event.key === "Enter") document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }} /></div>
+          <Group gap={10} className="admin-top-actions"><ActionIcon variant="default" aria-label={`Switch to ${colorScheme === "dark" ? "light" : "dark"} theme`} onClick={toggleColorScheme}>{colorScheme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</ActionIcon><Button variant="subtle" color="gray" aria-label={`Notifications${unreadNotifications.length ? `, ${unreadNotifications.length} unread` : ""}`} onClick={() => setNotificationsOpen(true)} leftSection={<Bell size={17} />}>{unreadNotifications.length > 0 && <Badge size="xs" color="violet" circle>{unreadNotifications.length}</Badge>}</Button><ActionMenu label={admin?.fullName || "Administrator account"} radius="md" items={[
             { label: "Personal information", icon: <UserRound size={16} />, to: "/admin/account/profile" },
             { label: "Sign-in & security", icon: <ShieldCheck size={16} />, to: "/admin/account/security" },
             { label: "Workspace settings", icon: <Store size={16} />, to: "/admin/account/workspaces" },
-          ]} target={<Button className="admin-account-trigger" variant="subtle" color="gray" aria-label="Open admin account menu" rightSection={<ChevronDown size={14} />}><UserAvatar user={admin} size={32} radius="xl" color="gray" variant="light" /></Button>} /><span className="admin-account-name">{admin?.fullName || "Admin"}</span></Group>
+          { label: "Sign out", icon: <LogOut size={16} />, action: signOut, disabled: isSigningOut, danger: true },
+          ]} target={<Button className="admin-account-trigger" variant="subtle" color="gray" aria-label="Open admin account menu" rightSection={<ChevronDown size={14} />}><UserAvatar user={admin} size={32} radius="xl" color="gray" variant="light" /><span className="admin-account-name">My account</span></Button>} /></Group>
         </header>
 
         <div className="admin-content">

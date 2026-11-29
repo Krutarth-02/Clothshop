@@ -9,6 +9,7 @@ const {
   updateWorkspaceStatus,
   getAllProducts,
   updateProductStatus,
+  getSystemHealth,
 } = require("../controllers/superadmin.controller");
 // All routes require Super Admin access
 router.use(authMiddleware);
@@ -16,6 +17,7 @@ router.use(authorizeRoles("superadmin"));
 
 // Dashboard
 router.get("/dashboard", getDashboardStats);
+router.get("/system-health", getSystemHealth);
 
 // Workspace management
 router.get("/workspaces", getAllWorkspaces);

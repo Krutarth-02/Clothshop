@@ -2,6 +2,8 @@ const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
+const fs = require("node:fs/promises");
+const path = require("node:path");
 const {
   BadRequestError,
   ServiceUnavailableError,
@@ -10,6 +12,48 @@ const {
 } = require("../utils/errors");
 
 let googleKeyCache = { keys: [], expiresAt: 0 };
+
+const saveProviderPhotoLocally = async (photoUrl, userId) => {
+  try {
+    const parsed = new URL(photoUrl);
+    const approvedHosts = ["googleusercontent.com", "fbcdn.net", "fbsbx.com"];
+    if (parsed.protocol !== "https:" || !approvedHosts.some((host) => parsed.hostname === host || parsed.hostname.endsWith(`.${host}`))) return "";
+    const response = await fetch(parsed, { signal: AbortSignal.timeout(8000), redirect: "follow" });
+    if (!response.ok) return "";
+    const finalHost = new URL(response.url).hostname;
+    if (!approvedHosts.some((host) => finalHost === host || finalHost.endsWith(`.${host}`))) return "";
+    const extensionByType = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+    const extension = extensionByType[(response.headers.get("content-type") || "").split(";")[0].toLowerCase()];
+    if (!extension) return "";
+    const maxBytes = 5 * 1024 * 1024;
+    const declaredBytes = Number(response.headers.get("content-length"));
+    if (declaredBytes > maxBytes) return "";
+    const reader = response.body?.getReader();
+    if (!reader) return "";
+    const chunks = [];
+    let receivedBytes = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      receivedBytes += value.byteLength;
+      if (receivedBytes > maxBytes) {
+        await reader.cancel();
+        return "";
+      }
+      chunks.push(Buffer.from(value));
+    }
+    const bytes = Buffer.concat(chunks);
+    if (!bytes.length) return "";
+    const filename = `social-${userId}-${crypto.randomBytes(8).toString("hex")}.${extension}`;
+    const uploadDirectory = path.resolve(__dirname, "../public/uploads");
+    await fs.mkdir(uploadDirectory, { recursive: true });
+    await fs.writeFile(path.join(uploadDirectory, filename), bytes, { flag: "wx" });
+    return `/uploads/${filename}`;
+  } catch (error) {
+    console.warn("Provider profile image could not be saved locally:", error.message);
+    return "";
+  }
+};
 
 const providerRequest = async (url, headers = {}) => {
   try {
@@ -202,11 +246,6 @@ const LoginUser = async (req, res, next) => {
             email: identity.email.trim().toLowerCase(),
             [flag]: true,
             role: "user",
-            image:
-              typeof identity.picture === "string" &&
-              identity.picture.startsWith("https://")
-                ? identity.picture
-                : undefined,
           });
         } catch (error) {
           if (error.code === 11000)
@@ -249,10 +288,12 @@ const LoginUser = async (req, res, next) => {
             new UnauthorizedError("Account changed. Please sign in again."),
           );
       }
-      if (typeof identity.picture === "string" && identity.picture.startsWith("https://") && identity.picture !== user.image) {
-        user = await User.findByIdAndUpdate(user._id,
-          { $set: { image: identity.picture } }, { new: true, runValidators: true });
-        if (!user) return next(new UnauthorizedError("Account no longer exists"));
+      if (typeof identity.picture === "string" && identity.picture.startsWith("https://") && (!user.image || user.image.startsWith("https://"))) {
+        const localPhoto = await saveProviderPhotoLocally(identity.picture, user._id);
+        if (localPhoto) {
+          user.image = localPhoto;
+          await user.save();
+        }
       }
     } else {
       if (

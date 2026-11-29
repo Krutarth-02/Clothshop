@@ -2,7 +2,7 @@ import { Avatar } from "@mantine/core";
 import { apiBaseUrl } from "../../redux/api/baseQueryWithAuth";
 
 const UserAvatar = ({ user, imageProps, ...props }) => {
-  const image = user?.profilePicture?.url || user?.image || "";
+  const image = user?.image || "";
   const serverOrigin = apiBaseUrl.replace(/\/api\/?$/, "");
   const src = image && image.startsWith("/") ? `${serverOrigin}${image}` : image || null;
   return <Avatar src={src} name={user?.fullName}

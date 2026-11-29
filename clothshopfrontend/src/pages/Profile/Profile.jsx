@@ -32,40 +32,42 @@ import {
   useRemoveProfilePictureMutation,
 } from "../../redux/auth/authApi";
 import DeleteAccountModal from "../../components/common/DeleteAccountModal";
+import AddressBook from "./AddressBook";
+import { MapPin } from "lucide-react";
 
 const ProfilePictureSettings = ({ user }) => {
   const [updatePicture, { isLoading: isUploading }] = useUpdateProfilePictureMutation();
   const [removePicture, { isLoading: isRemoving }] = useRemoveProfilePictureMutation();
-  const savePicture = async (profilePicture, actions) => {
-    if (!profilePicture) return;
+  const savePicture = async (image, actions) => {
+    if (!image) return;
     const body = new FormData();
-    body.append("profilePicture", profilePicture);
+    body.append("image", image);
     actions.setSubmitting(true);
     try { await updatePicture(body).unwrap(); actions.resetForm(); toast.success("Profile image saved."); }
     catch (error) { toast.error(error?.data?.message || "Unable to upload your profile image."); }
     finally { actions.setSubmitting(false); }
   };
   const form = useFormik({
-    initialValues: { profilePicture: null },
-    validate: ({ profilePicture }) => {
-      if (!profilePicture) return { profilePicture: "Choose an image to upload." };
-      if (!["image/jpeg", "image/png", "image/webp"].includes(profilePicture.type)) return { profilePicture: "Choose a JPG, PNG, or WEBP image." };
-      if (profilePicture.size > 5 * 1024 * 1024) return { profilePicture: "Image must be 5 MB or smaller." };
+    initialValues: { image: null },
+    validate: ({ image }) => {
+      if (!image) return { image: "Choose an image to upload." };
+      if (!["image/jpeg", "image/png", "image/webp"].includes(image.type)) return { image: "Choose a JPG, PNG, or WEBP image." };
+      if (image.size > 5 * 1024 * 1024) return { image: "Image must be 5 MB or smaller." };
       return {};
     },
-    onSubmit: async ({ profilePicture }, actions) => savePicture(profilePicture, actions),
+    onSubmit: async ({ image }, actions) => savePicture(image, actions),
   });
   const onRemove = async () => {
     try { await removePicture().unwrap(); toast.success("Profile image removed."); }
     catch (error) { toast.error(error?.data?.message || "Unable to remove your profile image."); }
   };
-  return <form onSubmit={form.handleSubmit}><Stack gap="xs" mt="sm"><Text size="xs" c="dimmed">JPG, PNG, or WEBP · up to 5 MB</Text><Group gap="xs" wrap="wrap"><FileButton accept="image/jpeg,image/png,image/webp" disabled={isUploading || form.isSubmitting} onChange={async (file) => { if (!file) return; const errors = await form.validateForm({ profilePicture: file }); await form.setFieldValue("profilePicture", file, false); await form.setFieldTouched("profilePicture", true, false); if (errors.profilePicture) return; await savePicture(file, form); }}>{(buttonProps) => <Button {...buttonProps} type="button" size="xs" color="dark" leftSection={<ImagePlus size={14} />} loading={isUploading || form.isSubmitting}>Upload image</Button>}</FileButton>{user.profilePicture?.url && <Button type="button" size="xs" variant="default" color="red" leftSection={<Trash2 size={14} />} onClick={onRemove} loading={isRemoving}>Remove</Button>}</Group>{form.touched.profilePicture && form.errors.profilePicture && <Text size="xs" c="red">{form.errors.profilePicture}</Text>}</Stack></form>;
+  return <form onSubmit={form.handleSubmit}><Stack gap="xs" mt="sm"><Text size="xs" c="dimmed">JPG, PNG, or WEBP · up to 5 MB</Text><Group gap="xs" wrap="wrap"><FileButton accept="image/jpeg,image/png,image/webp" disabled={isUploading || form.isSubmitting} onChange={async (file) => { if (!file) return; const errors = await form.validateForm({ image: file }); await form.setFieldValue("image", file, false); await form.setFieldTouched("image", true, false); if (errors.image) return; await savePicture(file, form); }}>{(buttonProps) => <Button {...buttonProps} type="button" size="xs" color="dark" leftSection={<ImagePlus size={14} />} loading={isUploading || form.isSubmitting}>Upload image</Button>}</FileButton>{user.image && <Button type="button" size="xs" variant="default" color="red" leftSection={<Trash2 size={14} />} onClick={onRemove} loading={isRemoving}>Remove</Button>}</Group>{form.touched.image && form.errors.image && <Text size="xs" c="red">{form.errors.image}</Text>}</Stack></form>;
 };
 
 const ProfileContent = ({ user }) => {
   const [params, setParams] = useSearchParams();
-  const activeSection =
-    params.get("section") === "orders" ? "orders" : "account";
+  const requestedSection = params.get("section");
+  const activeSection = ["orders", "addresses"].includes(requestedSection) ? requestedSection : "account";
   const selectSection = (section) => {
     setParams((current) => {
       const next = new URLSearchParams(current);
@@ -155,13 +157,16 @@ const ProfileContent = ({ user }) => {
                 label: "Order History",
                 icon: <Package size={18} />,
               },
+              {
+                value: "addresses",
+                label: "Saved Addresses",
+                icon: <MapPin size={18} />,
+              },
             ]}
           />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 8, lg: 9 }}>
-          {activeSection === "orders" ? (
-            <OrderHistory />
-          ) : (
+          {activeSection === "orders" ? <OrderHistory /> : activeSection === "addresses" ? <AddressBook /> : (
             <Stack gap="xl">
               <Paper withBorder radius="md" p={{ base: 20, sm: 32 }}>
                 <Title order={2} size={26} fw={500} mb="sm">
@@ -263,7 +268,7 @@ const ProfileContent = ({ user }) => {
 const Profile = () => {
   const { data, error, refetch } = useGetProfileQuery();
   return (
-    <Container component="main" py={{ base: 32, md: 56 }} mih="65vh">
+    <Container component="main" fluid px={{ base: 12, sm: 24, lg: 32 }} py={{ base: 24, md: 40 }} mih="65vh" style={{ width: "100%", maxWidth: "none", boxSizing: "border-box" }}>
       <Breadcrumbs>
         <Anchor component={Link} to="/" size="sm" c="dimmed">
           Home

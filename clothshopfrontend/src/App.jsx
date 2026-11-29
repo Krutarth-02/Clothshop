@@ -77,13 +77,16 @@ export default function App() {
         <Route path="/admin/register" element={<RouteScreen component={AdminRegister} />} />
         <Route path="/superadmin/login" element={<RouteScreen component={SuperAdminLogin} />} />
         <Route element={<SuperAdminRoute />}>
-          <Route path="/superadmin" element={<RouteScreen component={SuperAdminDashboard} />} />
+          <Route path="/superadmin" element={<RouteScreen component={SuperAdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
+          <Route path="/superadmin/account" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} isSuperAdmin />} />
+          <Route path="/superadmin/account/:section" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} isSuperAdmin />} />
+          <Route path="/superadmin/:section" element={<RouteScreen component={SuperAdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
         </Route>
         <Route element={<AdminRoute />}>
-          <Route path="/admin" element={<RouteScreen component={AdminDashboard} />} />
-          <Route path="/admin/account" element={<RouteScreen component={AdminAccountSettings} />} />
-          <Route path="/admin/account/:section" element={<RouteScreen component={AdminAccountSettings} />} />
-          <Route path="/admin/:section" element={<RouteScreen component={AdminDashboard} />} />
+          <Route path="/admin" element={<RouteScreen component={AdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
+          <Route path="/admin/account" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
+          <Route path="/admin/account/:section" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
+          <Route path="/admin/:section" element={<RouteScreen component={AdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/workspaces/:workspaceId" element={<LegacyWorkspaceRedirect />} />
           <Route path="/admin/workspaces/:workspaceId/:section" element={<LegacyWorkspaceRedirect />} />
         </Route>

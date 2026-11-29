@@ -32,7 +32,7 @@ const About = () => {
         </Breadcrumbs>
         <Reveal>
           <Text size="xs" c="dimmed" mb="lg" style={{ letterSpacing: 2 }}>
-            ABOUT HIFASHOPNHUB
+            ABOUT HiFashionHub
           </Text>
           <Title
             order={1}
@@ -50,7 +50,7 @@ const About = () => {
           </Title>
           <Text c="dimmed" mt="xl" maw={580} lh={1.9}>
             Clothing, accessories and practical shopping guidance, all in one
-            place. Welcome to HIFASHOPNHUB.
+            place. Welcome to HiFashionHub.
           </Text>
         </Reveal>
         <Reveal py={{ base: 48, md: 80 }}>
@@ -70,7 +70,7 @@ const About = () => {
                 A wardrobe that feels like you.
               </Title>
               <Text c="dimmed" mt="xl" lh={1.9}>
-                HIFASHOPNHUB brings women's clothing, men's clothing and
+                HiFashionHub brings women's clothing, men's clothing and
                 accessories together in a store built around everyday style.
                 Explore the collection at your own pace and discover pieces
                 that work with your wardrobe.
@@ -98,7 +98,7 @@ const About = () => {
         <Reveal
           component="section"
           pb={{ base: 48, md: 80 }}
-          aria-label="What inspires HIFASHOPNHUB"
+          aria-label="What inspires HiFashionHub"
         >
           <Text size="xs" c="dimmed" mb="lg" style={{ letterSpacing: 2 }}>
             INDIVIDUAL BY DESIGN

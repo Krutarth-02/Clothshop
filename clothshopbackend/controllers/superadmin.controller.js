@@ -1,6 +1,10 @@
 const User = require("../models/User");
 const Workspace = require("../models/Workspace");
 const Product = require("../models/Product");
+const mongoose = require("mongoose");
+const elasticClient = require("../config/elasticsearch");
+const { redisClient } = require("../config/redis");
+const { getIO } = require("../config/socket");
 // ======================================
 // 1. SUPER ADMIN DASHBOARD
 // ======================================
@@ -43,6 +47,35 @@ const getDashboardStats = async (req, res) => {
       message: error.message,
     });
   }
+};
+
+const getSystemHealth = async (_req, res) => {
+  const services = {
+    database: { status: mongoose.connection.readyState === 1 ? "healthy" : "unavailable" },
+    redis: { status: redisClient.isReady ? "healthy" : "unavailable" },
+    elasticsearch: { status: "unavailable" },
+    socket: { status: "unavailable", connectedClients: 0 },
+  };
+  const checks = await Promise.allSettled([
+    Promise.resolve().then(() => elasticClient.ping()),
+    Promise.resolve().then(() => getIO()),
+  ]);
+  if (checks[0].status === "fulfilled") services.elasticsearch.status = "healthy";
+  if (checks[1].status === "fulfilled") {
+    services.socket.status = "healthy";
+    services.socket.connectedClients = checks[1].value.engine?.clientsCount || 0;
+  }
+  const healthy = Object.values(services).every((service) => service.status === "healthy");
+  return res.status(200).json({
+    success: true,
+    data: {
+      overall: healthy ? "healthy" : "degraded",
+      checkedAt: new Date().toISOString(),
+      uptimeSeconds: Math.floor(process.uptime()),
+      memory: process.memoryUsage(),
+      services,
+    },
+  });
 };
 
 // ======================================
@@ -270,6 +303,7 @@ const updateProductStatus = async (req, res) => {
 
 module.exports = {
   getDashboardStats,
+  getSystemHealth,
   getAllWorkspaces,
   getWorkspaceDetails,
   updateWorkspaceStatus,
