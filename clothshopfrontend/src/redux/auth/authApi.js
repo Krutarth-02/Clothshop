@@ -1,5 +1,5 @@
 ﻿import { api } from "../api/api";
-import { handleUpdateProfile } from "./auth.dispacher";
+import { handleProfileImageCacheUpdate, handleUpdateProfile } from "./auth.dispacher";
 
 export const authApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -24,7 +24,6 @@ export const authApi = api.injectEndpoints({
       query: (credentials) => ({ url: "/auth/superadmin/login", method: "POST", body: credentials }),
     }),
     getProfile: builder.query({
-      providesTags: ["Profile"],
       query: () => ({
         url: "/user/profile",
         method: "GET",
@@ -32,7 +31,6 @@ export const authApi = api.injectEndpoints({
     }),
     getPayments: builder.query({
       query: () => "/payments",
-      providesTags: ["Payments"],
     }),
     updateProfile: builder.mutation({
       query: (body) => ({ url: "/user/update-profile", method: "PUT", body }),
@@ -42,11 +40,11 @@ export const authApi = api.injectEndpoints({
     }),
     updateProfilePicture: builder.mutation({
       query: (body) => ({ url: "/user/profile/picture", method: "PATCH", body }),
-      invalidatesTags: ["Profile"],
+      onQueryStarted: (_arg, lifecycleApi) => handleProfileImageCacheUpdate("upload", lifecycleApi),
     }),
     removeProfilePicture: builder.mutation({
       query: () => ({ url: "/user/profile/picture", method: "DELETE" }),
-      invalidatesTags: ["Profile"],
+      onQueryStarted: (_arg, lifecycleApi) => handleProfileImageCacheUpdate("remove", lifecycleApi),
     }),
     changePassword: builder.mutation({
       query: (body) => ({ url: "/user/change-password", method: "PATCH", body }),

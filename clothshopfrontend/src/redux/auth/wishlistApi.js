@@ -1,10 +1,10 @@
 import { api } from "../api/api";
+import { handleWishlistCacheUpdate } from "./wishlist.dispacher";
 
 export const wishlistApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getWishlist: builder.query({
       query: () => "/wishlist",
-      providesTags: ["Wishlist"],
     }),
 
     addToWishlist: builder.mutation({
@@ -13,7 +13,7 @@ export const wishlistApi = api.injectEndpoints({
         method: "POST",
         body: data,
       }),
-      invalidatesTags: ["Wishlist"],
+      onQueryStarted: (arg, lifecycleApi) => handleWishlistCacheUpdate("add", arg, lifecycleApi),
     }),
 
     removeFromWishlist: builder.mutation({
@@ -21,7 +21,7 @@ export const wishlistApi = api.injectEndpoints({
         url: `/wishlist/remove/${productId}`,
         method: "DELETE",
       }),
-      invalidatesTags: ["Wishlist"],
+      onQueryStarted: (arg, lifecycleApi) => handleWishlistCacheUpdate("remove", arg, lifecycleApi),
     }),
 
     clearWishlist: builder.mutation({
@@ -29,7 +29,7 @@ export const wishlistApi = api.injectEndpoints({
         url: "/wishlist/clear",
         method: "DELETE",
       }),
-      invalidatesTags: ["Wishlist"],
+      onQueryStarted: (arg, lifecycleApi) => handleWishlistCacheUpdate("clear", arg, lifecycleApi),
     }),
   }),
 });

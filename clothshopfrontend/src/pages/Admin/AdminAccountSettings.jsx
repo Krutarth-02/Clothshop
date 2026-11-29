@@ -1,7 +1,7 @@
 import { ActionIcon, Alert, Button, Container, FileInput, Grid, Group, Image, NavLink, Paper, PasswordInput, SimpleGrid, Stack, Text, TextInput, Textarea, Title } from "@mantine/core";
 import { useFormik } from "formik";
 import { useEffect, useMemo } from "react";
-import { ImagePlus, KeyRound, LogOut, Moon, ShieldCheck, Store, Sun, Trash2, UserRound } from "lucide-react";
+import { ChevronDown, ImagePlus, KeyRound, LogOut, Moon, ShieldCheck, Store, Sun, Trash2, UserRound } from "lucide-react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import ErrorAlert from "../../components/common/ErrorAlert";
@@ -139,13 +139,13 @@ export default function AdminAccountSettings({ colorScheme = "light", toggleColo
   return <Container component="main" fluid px={{ base: 12, sm: 22, lg: 30 }} py={{ base: 20, md: 30 }} mih="100vh" style={{ width: "100%", maxWidth: "none", boxSizing: "border-box" }}>
     <Stack gap="lg">
       <Group justify="space-between" align="center">
-        <div><Title order={1} fw={600}>Account settings</Title><Text size="sm" c="dimmed" mt={4}>Manage your profile and sign-in preferences.</Text></div>
+        <div><Title order={1} fw={650} style={{ fontSize: "clamp(28px, 3vw, 40px)", lineHeight: 1.15, letterSpacing: "-0.035em" }}>Account settings</Title><Text size="sm" c="dimmed" mt={4}>Manage your profile and sign-in preferences.</Text></div>
         <Group><ActionIcon variant="default" aria-label={`Switch to ${colorScheme === "dark" ? "light" : "dark"} theme`} onClick={toggleColorScheme}>{colorScheme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</ActionIcon><ActionMenu label={user?.fullName || "Account"} radius="md" items={[
           { label: "Personal information", icon: <UserRound size={16} />, to: `${basePath}/account/profile` },
           { label: "Sign-in & security", icon: <ShieldCheck size={16} />, to: `${basePath}/account/security` },
           ...(!isSuperAdmin ? [{ label: "Workspace settings", icon: <Store size={16} />, to: `${basePath}/account/workspaces` }] : []),
           { label: "Sign out", icon: <LogOut size={16} />, action: signOut, disabled: isSigningOut },
-        ]} target={<Button variant="subtle" color="gray" aria-label="Open account menu" rightSection={<span>⌄</span>}><UserAvatar user={user} size={36} /></Button>} /></Group>
+        ]} target={<Button variant="subtle" color="gray" aria-label="Open account menu" rightSection={<ChevronDown size={14} />} styles={{ root: { paddingInline: 8 }, section: { marginInlineStart: 5 } }}><UserAvatar user={user} size={36} /></Button>} /></Group>
       </Group>
       {isLoading ? <LoadingState label="Loading account settings" /> : isError || !user ? <ErrorAlert title="Account details could not load" onRetry={refetch} /> : <Grid gutter="lg" align="stretch">
         <Grid.Col span={{ base: 12, md: 4 }}><Paper withBorder radius="md" p="md" h="100%">

@@ -1,10 +1,10 @@
 import { api } from "../api/api";
+import { handleCartCacheUpdate } from "./cart.dispacher";
 
 export const cartApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getCart: builder.query({
       query: () => "/cart",
-      providesTags: ["Cart"],
     }),
 
     addToCart: builder.mutation({
@@ -13,7 +13,7 @@ export const cartApi = api.injectEndpoints({
         method: "POST",
         body: data,
       }),
-      invalidatesTags: ["Cart"],
+      onQueryStarted: (arg, lifecycleApi) => handleCartCacheUpdate("add", arg, lifecycleApi),
     }),
 
     updateCartQuantity: builder.mutation({
@@ -22,7 +22,7 @@ export const cartApi = api.injectEndpoints({
         method: "PATCH",
         body: { quantity },
       }),
-      invalidatesTags: ["Cart"],
+      onQueryStarted: (arg, lifecycleApi) => handleCartCacheUpdate("quantity", arg, lifecycleApi),
     }),
 
     removeFromCart: builder.mutation({
@@ -30,7 +30,7 @@ export const cartApi = api.injectEndpoints({
         url: `/cart/remove/${productId}`,
         method: "DELETE",
       }),
-      invalidatesTags: ["Cart"],
+      onQueryStarted: (arg, lifecycleApi) => handleCartCacheUpdate("remove", arg, lifecycleApi),
     }),
 
     clearCart: builder.mutation({
@@ -38,7 +38,7 @@ export const cartApi = api.injectEndpoints({
         url: "/cart/clear",
         method: "DELETE",
       }),
-      invalidatesTags: ["Cart"],
+      onQueryStarted: (arg, lifecycleApi) => handleCartCacheUpdate("clear", arg, lifecycleApi),
     }),
   }),
 });

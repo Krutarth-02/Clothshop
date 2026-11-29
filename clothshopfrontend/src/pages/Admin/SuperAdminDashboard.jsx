@@ -123,7 +123,7 @@ function PlatformUsersPanel() {
     },
     onSubmit: async (values, actions) => {
       try {
-        await createAdmin({ ...values, fullName: values.fullName.trim(), email: values.email.trim(), phone: values.phone.trim() }).unwrap();
+        await createAdmin({ ...values, fullName: values.fullName.trim(), email: values.email.trim(), phone: values.phone.trim(), cacheArgs: { search, role, status, page, limit: 10 } }).unwrap();
         toast.success("Admin account created.");
         actions.resetForm();
         setAdminModal(false);
@@ -132,12 +132,12 @@ function PlatformUsersPanel() {
   });
   const handleStatus = async (user) => {
     const isActive = user.status === "suspended" ? true : false;
-    try { await updateStatus({ userId: user._id, isActive }).unwrap(); toast.success(isActive ? "Account activated." : "Account suspended; active sessions were ended."); }
+    try { await updateStatus({ userId: user._id, isActive, cacheArgs: { search, role, status, page, limit: 10 } }).unwrap(); toast.success(isActive ? "Account activated." : "Account suspended; active sessions were ended."); }
     catch (error) { toast.error(error?.data?.message || "Unable to update account status."); }
   };
   const handleRole = async (userId, nextRole) => {
     if (!nextRole) return;
-    try { await updateRole({ userId, role: nextRole }).unwrap(); toast.success("Account role updated."); }
+    try { await updateRole({ userId, role: nextRole, cacheArgs: { search, role, status, page, limit: 10 } }).unwrap(); toast.success("Account role updated."); }
     catch (error) { toast.error(error?.data?.message || "Unable to update account role."); }
   };
 
@@ -161,7 +161,7 @@ function PlatformWorkspacesPanel() {
   const pages = Math.max(1, Number(currentData?.pagination?.totalPages) || 1);
   const toggleStatus = async (workspace) => {
     const nextStatus = workspace.status === "active" ? "suspended" : "active";
-    try { await updateStatus({ workspaceId: workspace._id, status: nextStatus }).unwrap(); toast.success(`Workspace ${nextStatus}.`); }
+    try { await updateStatus({ workspaceId: workspace._id, status: nextStatus, cacheArgs: { status, page, limit: 10 } }).unwrap(); toast.success(`Workspace ${nextStatus}.`); }
     catch (error) { toast.error(error?.data?.message || "Unable to update workspace status."); }
   };
   return <Paper withBorder radius="md" p="lg"><Stack gap="md"><Group justify="space-between"><Stack gap={3}><Title order={2} size="h3">Workspace management</Title><Text size="sm" c="dimmed">Review store owners and control workspace availability.</Text></Stack><Select aria-label="Filter workspaces by status" w={160} clearable placeholder="All statuses" data={[{ value: "active", label: "Active" }, { value: "suspended", label: "Suspended" }]} value={status || null} onChange={(value) => { setStatus(value || ""); setPage(1); }} /></Group>
@@ -176,7 +176,7 @@ function PlatformProductsPanel() {
   const products = Array.isArray(currentData?.data) ? currentData.data : [];
   const pages = Math.max(1, Number(currentData?.pagination?.totalPages) || 1);
   const toggleStatus = async (product) => {
-    try { await updateStatus({ productId: product._id, isActive: product.isActive === false }).unwrap(); toast.success(product.isActive === false ? "Product published." : "Product unpublished."); }
+    try { await updateStatus({ productId: product._id, isActive: product.isActive === false, cacheArgs: { status, page, limit: 10 } }).unwrap(); toast.success(product.isActive === false ? "Product published." : "Product unpublished."); }
     catch (error) { toast.error(error?.data?.message || "Unable to update product status."); }
   };
   return <Paper withBorder radius="md" p="lg"><Stack gap="md"><Group justify="space-between"><Stack gap={3}><Title order={2} size="h3">Platform products</Title><Text size="sm" c="dimmed">Review listings across workspaces and unpublish unsafe or unavailable products.</Text></Stack><Select aria-label="Filter products by status" w={160} clearable placeholder="All statuses" data={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} value={status || null} onChange={(value) => { setStatus(value || ""); setPage(1); }} /></Group>
@@ -192,7 +192,7 @@ function PlatformOrdersPanel() {
   const pages = Math.max(1, Number(currentData?.pagination?.totalPages) || 1);
   const changeStatus = async (order, nextStatus) => {
     if (!nextStatus || nextStatus === order.orderStatus) return;
-    try { await updateStatus({ orderId: order._id, status: nextStatus, ...(nextStatus === "shipped" && order.trackingNumber ? { trackingNumber: order.trackingNumber } : {}) }).unwrap(); toast.success(`Order ${order.orderNumber} updated.`); }
+    try { await updateStatus({ orderId: order._id, status: nextStatus, ...(nextStatus === "shipped" && order.trackingNumber ? { trackingNumber: order.trackingNumber } : {}), cacheArgs: { page, limit: 10, status } }).unwrap(); toast.success(`Order ${order.orderNumber} updated.`); }
     catch (error) { toast.error(error?.data?.message || "Unable to update order status."); }
   };
   return <Paper withBorder radius="md" p="lg"><Stack gap="md"><Group justify="space-between"><Stack gap={3}><Title order={2} size="h3">Platform orders</Title><Text size="sm" c="dimmed">Monitor customer orders across every workspace.</Text></Stack><Select aria-label="Filter orders by status" w={160} clearable placeholder="All statuses" data={["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"]} value={status || null} onChange={(value) => { setStatus(value || ""); setPage(1); }} /></Group>
@@ -213,7 +213,7 @@ function PlatformReviewsPanel() {
   const [updateStatus, { isLoading: updating }] = useUpdatePlatformReviewStatusMutation();
   const reviews = Array.isArray(currentData?.data) ? currentData.data : [];
   const moderate = async (reviewId, isApproved) => {
-    try { await updateStatus({ reviewId, isApproved }).unwrap(); toast.success(isApproved ? "Review approved." : "Review hidden."); }
+    try { await updateStatus({ reviewId, isApproved, cacheArgs: { status } }).unwrap(); toast.success(isApproved ? "Review approved." : "Review hidden."); }
     catch (error) { toast.error(error?.data?.message || "Unable to update review moderation."); }
   };
   return <Paper withBorder radius="md" p="lg"><Stack gap="md"><Group justify="space-between"><Stack gap={3}><Title order={2} size="h3">Review moderation</Title><Text size="sm" c="dimmed">Approve or hide platform product reviews.</Text></Stack><Select aria-label="Filter reviews by moderation status" w={160} clearable placeholder="All reviews" data={[{ value: "approved", label: "Approved" }, { value: "pending", label: "Pending" }]} value={status || null} onChange={(value) => setStatus(value || "")} /></Group>

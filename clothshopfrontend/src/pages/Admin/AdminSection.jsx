@@ -30,15 +30,15 @@ const emptyRows = [];
 export default function AdminSection({ section, workspace }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => searchParams.get("search") || "");
   const [productPage, setProductPage] = useState(1);
   const [orderPage, setOrderPage] = useState(1);
   const [orderStatus, setOrderStatus] = useState("");
-  const [orderSearch, setOrderSearch] = useState("");
+  const [orderSearch, setOrderSearch] = useState(() => searchParams.get("search") || "");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const productsQuery = useGetWorkspaceProductsQuery({ workspaceId: workspace?._id, page: productPage, limit: 50, search }, { skip: !workspace?._id || !["products", "inventory", "categories"].includes(section) });
   const categoryQuery = useGetWorkspaceCategoriesQuery(workspace?._id, { skip: !workspace?._id || !["products", "categories"].includes(section) });
-  const ordersQuery = useGetWorkspaceOrdersQuery({ workspaceId: workspace?._id, page: orderPage, limit: 20, ...(section === "orders" && orderStatus ? { status: orderStatus } : {}) }, { skip: !workspace?._id || !["orders", "customers"].includes(section) });
+  const ordersQuery = useGetWorkspaceOrdersQuery({ workspaceId: workspace?._id, page: orderPage, limit: section === "orders" && orderSearch ? 100 : 20, ...(section === "orders" && orderStatus ? { status: orderStatus } : {}) }, { skip: !workspace?._id || !["orders", "customers"].includes(section) });
   const reviewsQuery = useGetWorkspaceReviewsQuery(workspace?._id, { skip: !workspace?._id || section !== "reviews" });
   const paymentsQuery = useGetWorkspacePaymentsQuery(workspace?._id, { skip: !workspace?._id || section !== "payments" });
   const statsQuery = useGetPaymentStatsQuery(undefined, { skip: section !== "payments" });

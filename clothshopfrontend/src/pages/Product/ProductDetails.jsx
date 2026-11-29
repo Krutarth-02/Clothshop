@@ -24,7 +24,7 @@ const SimilarProducts = ({
     isFetching,
     isError,
     refetch
-  } = useGetProductsQuery(undefined, {
+  } = useGetProductsQuery({ category: product.category, workspace: product.workspace?._id || product.workspace, limit: 50 }, {
     skip: !category
   });
   const products = Array.isArray(data?.data) ? data.data : [];

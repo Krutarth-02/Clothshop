@@ -5,7 +5,7 @@ import { ActionIcon, Anchor, Box, Group, Image, Loader, Overlay, Paper, Portal, 
 import { ArrowUpRight, Search, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDebouncedValue, useFocusReturn, useFocusTrap } from "@mantine/hooks";
-import { useGetProductsQuery, useSearchProductsInfiniteQuery } from "../../redux/auth/productApi";
+import { useGetProductsQuery, useGetSearchProductsQuery } from "../../redux/auth/productApi";
 import ErrorAlert from "../common/ErrorAlert";
 const ProductSearch = ({
   onOpen,
@@ -27,30 +27,48 @@ const ProductSearch = ({
     };
   }, [opened]);
   const [keyword] = useDebouncedValue(query.trim(), 250);
+  const [searchState, setSearchState] = useState({ keyword: "", page: 1, pages: [] });
+  const activeSearchState = searchState.keyword === keyword ? searchState : { keyword, page: 1, pages: [] };
+  const page = activeSearchState.page;
   const navigate = useNavigate();
   const {
-    currentData: data,
+    currentData: pageData,
     isFetching,
-    isError,
-    isFetchNextPageError,
-    hasNextPage,
-    fetchNextPage,
+    isError: pageError,
     refetch
-  } = useSearchProductsInfiniteQuery(keyword, {
-    skip: !opened || !keyword
+  } = useGetSearchProductsQuery({ search: keyword, page, limit: 5 }, {
+    skip: !opened || !keyword,
   });
+  useEffect(() => {
+    if (searchState.keyword !== keyword) setSearchState({ keyword, page: 1, pages: [] });
+  }, [keyword, searchState.keyword]);
+  useEffect(() => {
+    if (!pageData || pageData.pagination?.page !== page || searchState.keyword !== keyword) return;
+    setSearchState((current) => {
+      if (current.keyword !== keyword || current.pages.some((entry) => entry.pagination?.page === page)) return current;
+      return { ...current, pages: [...current.pages, pageData] };
+    });
+  }, [keyword, page, pageData, searchState.keyword]);
+  const isFetchNextPageError = pageError && page > 1;
+  const isError = pageError && page === 1;
+  const loadedPages = activeSearchState.pages;
+  const lastPage = loadedPages.at(-1);
+  const hasNextPage = Boolean(lastPage && lastPage.pagination?.page < lastPage.pagination?.totalPages);
+  const fetchNextPage = () => {
+    if (hasNextPage && !isFetching) setSearchState((current) => ({ ...current, page: current.page + 1 }));
+  };
   const fallbackQuery = useGetProductsQuery({ limit: 50 }, {
     skip: !opened || !keyword || !isError
   });
   const waiting = query.trim() !== keyword;
-  const elasticMatches = [...new Map((data?.pages || []).flatMap(page => page.data || []).map(product => [product._id, product])).values()];
+  const elasticMatches = [...new Map(loadedPages.flatMap(resultPage => resultPage.data || []).map(product => [product._id, product])).values()];
   const fallbackMatches = (fallbackQuery.currentData?.data || []).filter(product => {
     const searchable = [product.name, product.description, product.category].join(" ").toLowerCase();
     return keyword.toLowerCase().split(/\s+/).filter(Boolean).every(word => searchable.includes(word));
   });
   const matches = waiting ? [] : isError ? fallbackMatches : elasticMatches;
-  const total = isError ? fallbackMatches.length : data?.pages?.[0]?.total || 0;
-  const isLoading = Boolean(query.trim()) && (waiting || isFetching && !data || fallbackQuery.isFetching);
+  const total = isError ? fallbackMatches.length : loadedPages[0]?.total || 0;
+  const isLoading = Boolean(query.trim()) && (waiting || isFetching && !loadedPages.length || fallbackQuery.isFetching);
   const resultsUrl = `/shop?${new URLSearchParams({
     q: query.trim(),
     searchBy: "name"
@@ -119,7 +137,7 @@ const ProductSearch = ({
               </Box>)}
             </Stack>
             {isFetching && <Group justify="center" py="md" role="status"><Loader size="sm" color="gray" /><Text size="xs" c="dimmed">Loading more products…</Text></Group>}
-            {isFetchNextPageError && <ErrorAlert mt="sm" title="More products couldn't load" onRetry={() => fetchNextPage()} />}
+            {isFetchNextPageError && <ErrorAlert mt="sm" title="More products couldn't load" onRetry={() => refetch()} />}
             {!hasNextPage && <Text size="xs" c="dimmed" ta="center" py="sm">All matching products are shown.</Text>}
           </ScrollArea.Autosize>
           <Group justify="space-between" mt="sm">

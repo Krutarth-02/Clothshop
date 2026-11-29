@@ -1,9 +1,8 @@
-import { api, getCacheSession } from "../api/api";
+import { api } from "../api/api";
 
 const profileFields = ["fullName", "email", "phone", "city", "country", "rememberMe", "image"];
 
-export async function handleUpdateProfile(profile, { dispatch, queryFulfilled, getState }) {
-  const session = getCacheSession(getState);
+export async function handleUpdateProfile(profile, { dispatch, queryFulfilled }) {
   const patch = dispatch(
     api.util.updateQueryData("getProfile", undefined, (draft) => {
       if (!draft?.data) return;
@@ -14,7 +13,10 @@ export async function handleUpdateProfile(profile, { dispatch, queryFulfilled, g
   );
   try {
     const { data: response } = await queryFulfilled;
-    if (getCacheSession(getState) !== session) return;
+    if (!response?.data?._id) {
+      patch.undo();
+      return;
+    }
     dispatch(api.util.updateQueryData("getProfile", undefined, (draft) => {
       if (!draft?.data || draft.data._id !== response?.data?._id) return;
       for (const field of profileFields) {
@@ -22,6 +24,16 @@ export async function handleUpdateProfile(profile, { dispatch, queryFulfilled, g
       }
     }));
   } catch {
-    if (getCacheSession(getState) === session) patch.undo();
+    patch.undo();
   }
+}
+
+export async function handleProfileImageCacheUpdate(operation, { dispatch, queryFulfilled }) {
+  try {
+    const { data: response } = await queryFulfilled;
+    const image = operation === "remove" ? "" : response?.data?.image;
+    dispatch(api.util.updateQueryData("getProfile", undefined, (draft) => {
+      if (draft?.data && image !== undefined) draft.data.image = image;
+    }));
+  } catch { /* Keep the last server-confirmed profile image. */ }
 }

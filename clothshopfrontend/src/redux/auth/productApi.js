@@ -1,35 +1,28 @@
 import { api } from "../api/api";
-import { handleGetProductById } from "./product.dispacher";
+import { handleBuyNowCacheUpdate, handleGetProductById } from "./product.dispacher";
 import "./cartApi";
 import "./wishlistApi";
 
+const searchParams = ({ search, page, limit, workspace, category }) => {
+  const params = new URLSearchParams();
+  if (search) params.set("search", search);
+  if (page != null) params.set("page", String(page));
+  if (limit != null) params.set("limit", String(limit));
+  if (workspace) params.set("workspace", workspace);
+  if (category) params.set("category", category);
+  return params;
+};
+
 export const productApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    searchProducts: builder.infiniteQuery({
-      providesTags: ["Products"],
-      infiniteQueryOptions: {
-        initialPageParam: 1,
-        getNextPageParam: (lastPage) => {
-          const { page, totalPages } = lastPage.pagination || {};
-          return page < totalPages ? page + 1 : undefined;
-        },
-      },
-      query: ({ queryArg: keyword, pageParam }) => ({
-        url: "/search/products",
-        params: { search: keyword, page: pageParam, limit: 5 },
-        method: "GET",
-      }),
-    }),
     getSearchProducts: builder.query({
-      query: ({ search, page = 1, limit = 50 }) => ({
+      query: ({ search, page = 1, limit = 50, workspace, category }) => ({
         url: "/search/products",
-        params: { search, page, limit },
+        params: searchParams({ search, page, limit, workspace, category }),
         method: "GET",
       }),
-      providesTags: ["Products"],
     }),
     getProducts: builder.query({
-      providesTags: ["Products"],
       query: (params) => ({
         url: "/products",
         params,
@@ -37,7 +30,6 @@ export const productApi = api.injectEndpoints({
       }),
     }),
     getProductById: builder.query({
-      providesTags: ["Products"],
       query: (id) => ({
         url: `/products/${id}`,
         method: "GET",
@@ -49,9 +41,8 @@ export const productApi = api.injectEndpoints({
     getWorkspaceProducts: builder.query({
       query: ({ workspaceId, page = 1, limit = 50, search }) => ({
         url: `/products/workspace/${encodeURIComponent(workspaceId)}`,
-        params: { page, limit, ...(search ? { search } : {}) },
+        params: { page, limit, search },
       }),
-      providesTags: ["Products"],
     }),
     placeBuyNowOrder: builder.mutation({
       query: (body) => ({
@@ -59,14 +50,13 @@ export const productApi = api.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: (_result, error) => error ? [] : ["Products", "Payments", "Notifications", "Orders", "Cart", "Wishlist"],
+      onQueryStarted: (arg, lifecycleApi) => handleBuyNowCacheUpdate(arg, lifecycleApi),
     }),
   }),
 });
 
 export const {
   useGetProductsQuery,
-  useSearchProductsInfiniteQuery,
   useGetSearchProductsQuery,
   useGetProductByIdQuery,
   useGetWorkspaceProductsQuery,

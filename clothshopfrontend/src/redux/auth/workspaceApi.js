@@ -1,14 +1,14 @@
 import { api } from "../api/api";
+import { handleWorkspaceCacheUpdate } from "./workspace.dispacher";
 
 export const workspaceApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getMyWorkspaces: builder.query({
       query: () => "/workspaces/my",
-      providesTags: ["Workspaces"],
     }),
     createWorkspace: builder.mutation({
       query: (body) => ({ url: "/workspaces", method: "POST", body }),
-      invalidatesTags: ["Workspaces"],
+      onQueryStarted: (arg, lifecycleApi) => handleWorkspaceCacheUpdate("create", arg, lifecycleApi),
     }),
     updateWorkspace: builder.mutation({
       query: ({ workspaceId, body }) => ({
@@ -16,7 +16,7 @@ export const workspaceApi = api.injectEndpoints({
         method: "PATCH",
         body,
       }),
-      invalidatesTags: ["Workspaces"],
+      onQueryStarted: (arg, lifecycleApi) => handleWorkspaceCacheUpdate("update", arg, lifecycleApi),
     }),
   }),
 });

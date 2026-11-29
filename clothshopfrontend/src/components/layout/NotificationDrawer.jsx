@@ -231,6 +231,10 @@ const NotificationDrawer = ({ open, handleClose, signedIn, query }) => {
                     background: unread
                       ? colorScheme === "dark" ? "var(--mantine-color-dark-5)" : "var(--mantine-color-blue-0)"
                       : "var(--mantine-color-body)",
+                    cursor: unread ? "pointer" : "default",
+                  }}
+                  onClick={() => {
+                    if (unread) markRead(notification._id).unwrap().catch((error) => toast.error(error?.data?.message || "Unable to mark notification as read."));
                   }}
                 >
                   <Box style={{ flexShrink: 0, paddingTop: 2 }}>
@@ -239,7 +243,7 @@ const NotificationDrawer = ({ open, handleClose, signedIn, query }) => {
                   <Box style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
                     <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
                       <Text size="sm" fw={500} lh={1.45}>{notification.title}</Text>
-                      <Group gap={2} wrap="nowrap"><MantineMenu position="bottom-end" withinPortal>
+                      <Group gap={2} wrap="nowrap" onClick={(event) => event.stopPropagation()}><MantineMenu position="bottom-end" withinPortal>
                         <MantineMenu.Target><ActionIcon size="sm" variant="subtle" color="gray" aria-label={`Actions for ${notification.title}`}><MoreHorizontal size={17} /></ActionIcon></MantineMenu.Target>
                         <MantineMenu.Dropdown>
                           <MantineMenu.Item leftSection={<Check size={15} />} disabled={!unread} onClick={() => markRead(notification._id).unwrap().catch((error) => toast.error(error?.data?.message || "Unable to mark notification as read."))}>Mark as read</MantineMenu.Item>
@@ -283,7 +287,11 @@ const NotificationDrawer = ({ open, handleClose, signedIn, query }) => {
                       <Anchor
                         component={Link}
                         to={notification.link}
-                        onClick={handleClose}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (unread) markRead(notification._id).unwrap().catch((error) => toast.error(error?.data?.message || "Unable to mark notification as read."));
+                          handleClose();
+                        }}
                         size="xs"
                         mt={7}
                         display="block"
