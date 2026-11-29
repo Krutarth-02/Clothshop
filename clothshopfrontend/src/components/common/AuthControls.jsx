@@ -213,7 +213,10 @@ export function SocialSignIn({ busy = false, onSignIn }) {
   const [submitting, setSubmitting] = useState(false);
   const pending = busy || submitting;
   useEffect(() => {
-    if (!facebookAppId) return;
+    if (!facebookAppId) {
+      setFacebookError("Facebook sign-in is not configured. Set VITE_FACEBOOK_APP_ID in the frontend environment.");
+      return;
+    }
     let active = true;
     loadFacebook().then(() => { if (active) setFacebookReady(true); })
       .catch(error => { if (active) setFacebookError(error.message); });
@@ -242,8 +245,9 @@ export function SocialSignIn({ busy = false, onSignIn }) {
   const facebookLogin = () => {
     if (!facebookReady || pending) return;
     setMessage("");
-    if (window.location.protocol !== "https:") {
-      setMessage("Facebook login requires an HTTPS URL allowed in your Meta app's JavaScript SDK settings.");
+    const isLocalDevelopmentHost = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname);
+    if (window.location.protocol !== "https:" && !isLocalDevelopmentHost) {
+      setMessage("Facebook sign-in requires HTTPS outside localhost. Add this site to your Meta app's allowed domains.");
       return;
     }
     try {
@@ -268,10 +272,10 @@ export function SocialSignIn({ busy = false, onSignIn }) {
           <FaFacebook size={36} color="#1877f2" />
         </ActionIcon>
       </Group>
-      {facebookError && <><ErrorAlert message={facebookError} /><Button variant="subtle" disabled={pending} onClick={() => {
+      {facebookError && <><ErrorAlert message={facebookError} />{facebookAppId && <Button variant="subtle" disabled={pending} onClick={() => {
         setFacebookError("");
         loadFacebook().then(() => setFacebookReady(true)).catch(error => setFacebookError(error.message));
-      }}>Retry Facebook</Button></>}
+      }}>Retry Facebook</Button>}</>}
     </Stack>
     <CommonModal opened={Boolean(linkRequest)} busy={pending} title="Connect your account" onClose={() => {
       setLinkRequest(null); passwordForm.resetForm(); setMessage("");
