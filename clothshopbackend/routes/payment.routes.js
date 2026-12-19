@@ -9,10 +9,15 @@ const {
   getPaymentStats,
 } = require("../controllers/payment.controller");
 
+const { createCheckoutSession, verifySession } = require("../controllers/stripe.controller");
 const authMiddleware = require("../middlewares/auth.middleware");
 const authorizeRoles = require("../middlewares/role.middleware");
 
 router.use(authMiddleware);
+
+// Stripe (test mode) — must stay above the "/:paymentId" route
+router.post("/stripe/checkout-session", authorizeRoles("user"), createCheckoutSession);
+router.get("/stripe/session/:sessionId", authorizeRoles("user"), verifySession);
 
 // Customer
 router.get("/my-payments", authorizeRoles("user"), getMyPayments);

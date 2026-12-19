@@ -21,6 +21,7 @@ const About = lazy(() => import("./pages/About/About"));
 const ProductDetails = lazy(() => import("./pages/Product/ProductDetails"));
 const Cart = lazy(() => import("./pages/Cart/Cart"));
 const Checkout = lazy(() => import("./pages/Cart/Checkout"));
+const PaymentResult = lazy(() => import("./pages/Cart/PaymentResult"));
 const Profile = lazy(() => import("./pages/Profile/Profile"));
 const Wishlist = lazy(() => import("./pages/Wishlist/Wishlist"));
 const Contact = lazy(() => import("./pages/Contact/Contact"));
@@ -110,6 +111,8 @@ export default function App() {
           <Route path="/wishlist" element={<RouteScreen component={Wishlist} />} />
           <Route element={<PrivateRoute />}>
             <Route path="/checkout" element={<RouteScreen component={Checkout} />} />
+            <Route path="/checkout/success" element={<RouteScreen component={PaymentResult} mode="success" />} />
+            <Route path="/checkout/payment-cancelled" element={<RouteScreen component={PaymentResult} mode="cancelled" />} />
             <Route path="/home" element={<RouteScreen component={Home} />} />
             <Route path="/profile" element={<RouteScreen component={Profile} />} />
           </Route>

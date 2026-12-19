@@ -7,6 +7,7 @@ import "./auth/cartApi";
 import "./auth/wishlistApi";
 import "./auth/workspaceApi";
 import "./auth/superAdminApi";
+import "./auth/aiApi";
 
 export const store = configureStore({
   reducer: {

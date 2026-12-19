@@ -11,6 +11,7 @@ const seedSuperAdmin = require("./services/seedSuperAdmin");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const errorHandler = require("./middlewares/error.middleware");
+const { startWorkers, closeWorkers } = require("./workers");
 app.use(cookieParser());
 require("dotenv").config();
 
@@ -23,6 +24,8 @@ app.use(
     credentials: true,
   }),
 );
+// Stripe webhooks need the raw body for signature verification, so mount before express.json().
+app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), require("./controllers/stripe.controller").webhook);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use("/uploads", express.static(path.join(__dirname, "public", "uploads")));
@@ -43,6 +46,7 @@ const reviewRoutes = require("./routes/review.routes");
 const searchRoutes = require("./routes/search.routes");
 const workspaceRoutes = require("./routes/workspace.routes");
 const categoryRoutes = require("./routes/category.routes");
+const aiRoutes = require("./routes/ai.routes");
 
 app.use("/api/auth", authRoute);
 app.use("/api/products", productRoute);
@@ -59,6 +63,7 @@ app.use("/api/reviews", reviewRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/categories", categoryRoutes);
+app.use("/api/ai", aiRoutes);
 
 app.use(errorHandler);
 
@@ -68,15 +73,29 @@ async function startServer() {
   try {
     await connectRedis();
   } catch (error) {
-    console.error("Redis unavailable; continuing without cache:", error.message);
+    console.error(
+      "Redis unavailable; continuing without cache:",
+      error.message,
+    );
   }
   await seedSuperAdmin();
   const httpServer = createServer(app);
   initializeSocket(httpServer);
+  startWorkers();
   await startNotificationCron();
   httpServer.listen(port, () =>
     console.log("Server is running on port " + port),
   );
 }
+const shutdown = async () => {
+  console.log("Shutting down server...");
+
+  await closeWorkers();
+
+  process.exit(0);
+};
+
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
 startServer();
 module.exports = app;

@@ -51,7 +51,9 @@ const getDashboardStats = async (req, res) => {
 
 const getSystemHealth = async (_req, res) => {
   const services = {
-    database: { status: mongoose.connection.readyState === 1 ? "healthy" : "unavailable" },
+    database: {
+      status: mongoose.connection.readyState === 1 ? "healthy" : "unavailable",
+    },
     redis: { status: redisClient.isReady ? "healthy" : "unavailable" },
     elasticsearch: { status: "unavailable" },
     socket: { status: "unavailable", connectedClients: 0 },
@@ -60,12 +62,16 @@ const getSystemHealth = async (_req, res) => {
     Promise.resolve().then(() => elasticClient.ping()),
     Promise.resolve().then(() => getIO()),
   ]);
-  if (checks[0].status === "fulfilled") services.elasticsearch.status = "healthy";
+  if (checks[0].status === "fulfilled")
+    services.elasticsearch.status = "healthy";
   if (checks[1].status === "fulfilled") {
     services.socket.status = "healthy";
-    services.socket.connectedClients = checks[1].value.engine?.clientsCount || 0;
+    services.socket.connectedClients =
+      checks[1].value.engine?.clientsCount || 0;
   }
-  const healthy = Object.values(services).every((service) => service.status === "healthy");
+  const healthy = Object.values(services).every(
+    (service) => service.status === "healthy",
+  );
   return res.status(200).json({
     success: true,
     data: {

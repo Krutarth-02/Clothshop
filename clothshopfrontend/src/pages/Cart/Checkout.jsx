@@ -5,11 +5,14 @@ import {
   SimpleGrid, Stack, Stepper, Text, TextInput, ThemeIcon, Title,
 } from "@mantine/core";
 import { ArrowLeft, Check, Truck } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import ErrorAlert from "../../components/common/ErrorAlert";
 import LoadingState from "../../components/common/Loader";
+import OrderCelebration from "../../components/common/OrderCelebration";
 import { formatPrice, productOptions } from "../../components/product/productOptions";
 import { useGetProfileQuery } from "../../redux/auth/authApi";
+import { useCreateSavedAddressMutation } from "../../redux/auth/addressApi";
+import { useCreateStripeSessionMutation } from "../../redux/auth/stripeApi";
 import { useGetProductByIdQuery, usePlaceBuyNowOrderMutation } from "../../redux/auth/productApi";
 import { useGetCartQuery } from "../../redux/auth/cartApi";
 import { useCreateCartOrderMutation, useGetMyOrdersQuery } from "../../redux/auth/orderApi";
@@ -42,6 +45,10 @@ export default function Checkout() {
   const { currentData: productResponse, isLoading: productLoading, isError: productError, refetch: refetchProduct } = useGetProductByIdQuery(
     purchase?.productId, { skip: !isBuyNow, refetchOnMountOrArgChange: true },
   );
+  const navigate = useNavigate();
+  const [createStripeSession] = useCreateStripeSessionMutation();
+  const [payMethod, setPayMethod] = useState("STRIPE");
+  const [createSavedAddress] = useCreateSavedAddressMutation();
   const [placeBuyNowOrder, { isLoading: buyingNow }] = usePlaceBuyNowOrderMutation();
   const [createCartOrder, { isLoading: orderingCart }] = useCreateCartOrderMutation();
   const [step, setStep] = useState(0);
@@ -75,6 +82,13 @@ export default function Checkout() {
   }, [cartItems]);
   const groupedItemCount = groupedCart.reduce((count, [, items]) => count + items.length, 0);
   const total = isBuyNow ? (Number(product?.price) || 0) * (purchase?.quantity || 0) : Number(cart?.totalAmount) || 0;
+  // Store the delivery details in the customer's address book (skipping ones already saved) so they are reused next time.
+  const saveDeliveryDetails = (values) => {
+    const clean = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, String(value).trim()]));
+    const same = (a, b) => ["addressLine", "city", "pincode", "phone"].every((key) => String(a?.[key] || "").trim().toLowerCase() === String(b[key] || "").toLowerCase());
+    if (savedAddresses.some((address) => same(address, clean))) return;
+    createSavedAddress({ ...clean, label: "Home" }).unwrap().catch((error) => console.warn("Could not save delivery details:", error?.data?.message || error?.message));
+  };
   const formik = useFormik({
     enableReinitialize: true,
     initialValues: {
@@ -87,7 +101,7 @@ export default function Checkout() {
       country: defaultAddress.country || lastAddress.country || user?.country || "India",
     },
     validate: validateDetails,
-    onSubmit: () => { setOrderError(""); setStep(1); },
+    onSubmit: (values) => { setOrderError(""); setStep(1); saveDeliveryDetails(values); },
   });
   const fieldProps = (name) => ({
     ...formik.getFieldProps(name),
@@ -98,24 +112,29 @@ export default function Checkout() {
     submitting.current = true;
     setOrderError("");
     const created = [];
+    const online = payMethod === "STRIPE";
+    const orderPayload = online ? { paymentMethod: "ONLINE", gateway: "STRIPE" } : { paymentMethod: "COD" };
+    let payOrderIds = null;
     try {
       const shippingAddress = Object.fromEntries(Object.entries(formik.values).map(([key, value]) => [key, value.trim()]));
       if (isBuyNow) {
         if (!canBuyNow) throw new Error("This product selection is no longer available. Return to the product and choose again.");
-        const response = await placeBuyNowOrder({ ...purchase, shippingAddress, paymentMethod: "COD" }).unwrap();
+        const response = await placeBuyNowOrder({ ...purchase, shippingAddress, ...orderPayload }).unwrap();
         created.push(response.data.order);
       } else {
         if (!cartItems.length) throw new Error("Your cart is empty.");
         if (groupedCart.length === 0) throw new Error("The products in your cart are unavailable for checkout.");
         for (const [workspaceId] of groupedCart) {
-          const response = await createCartOrder({ workspaceId, shippingAddress, paymentMethod: "COD" }).unwrap();
+          const response = await createCartOrder({ workspaceId, shippingAddress, ...orderPayload }).unwrap();
           created.push(response.data.order);
         }
       }
-      setOrders(created);
-      setStep(2);
+      if (online) payOrderIds = created.map((order) => order._id);
+      else { setOrders(created); setStep(2); }
     } catch (error) {
-      if (created.length) {
+      if (created.length && online) {
+        payOrderIds = created.map((order) => order._id);
+      } else if (created.length) {
         setOrders(created);
         setOrderError("Some workspace orders were placed, but another order failed. Check your order history before retrying.");
         setStep(2);
@@ -124,6 +143,15 @@ export default function Checkout() {
       }
     } finally {
       submitting.current = false;
+    }
+    if (payOrderIds) {
+      // Orders exist (stock reserved, unpaid). Hand the customer to Stripe Checkout to pay.
+      try {
+        const response = await createStripeSession({ orderIds: payOrderIds }).unwrap();
+        globalThis.location.assign(response.data.url);
+      } catch {
+        navigate(`/checkout/payment-cancelled?orderIds=${payOrderIds.join(",")}`);
+      }
     }
   };
   const isLoading = profileLoading || ordersLoading || (isBuyNow ? productLoading : cartLoading);
@@ -147,6 +175,7 @@ export default function Checkout() {
         {step === 2 ? (
           <Paper withBorder radius="md" p={{ base: 24, md: 48 }}>
             <Stack align="center" ta="center" gap="md" role="status">
+              {orders.length > 0 && <OrderCelebration />}
               <ThemeIcon size={58} radius="xl" color="green" variant="light"><Check size={28} /></ThemeIcon>
               <Title order={2} fw={500}>{orderError ? "Some orders were placed" : orders.length > 1 ? "Orders placed successfully" : "Order placed successfully"}</Title>
               {orders.map((order) => <Group key={order._id} justify="center"><Text size="sm" c="dimmed">Order {order.orderNumber}</Text><Text>{formatPrice(order.totalAmount)} due on delivery</Text></Group>)}
@@ -174,8 +203,8 @@ export default function Checkout() {
                 ) : (
                   <Stack gap="lg">
                     <Title order={2} size="h3">Payment options</Title>
-                    <Radio.Group value="COD" aria-label="Payment method">
-                      <Stack gap="md"><Radio value="COD" label="Cash on Delivery" description="Pay when your order arrives." /><Radio value="ONLINE" label="Online payment" description="Currently unavailable." disabled /></Stack>
+                    <Radio.Group value={payMethod} onChange={setPayMethod} aria-label="Payment method">
+                      <Stack gap="md"><Radio value="STRIPE" label="Pay online with Stripe" description="Cards and wallets on Stripe's secure page (test mode: use card 4242 4242 4242 4242)." /></Stack>
                     </Radio.Group>
                     <Paper p="md" bg="var(--mantine-color-default-hover)">
                       <Group gap="xs"><Truck size={17} /><Text fw={600}>Deliver to</Text></Group>
@@ -183,7 +212,7 @@ export default function Checkout() {
                       <Text size="sm" c="dimmed">{formik.values.addressLine}, {formik.values.city}, {formik.values.state} {formik.values.pincode}, {formik.values.country}</Text>
                     </Paper>
                     <ErrorAlert message={orderError} />
-                    <Group><Button variant="default" disabled={busy} onClick={() => setStep(0)}>Back</Button><Button color="dark" loading={buyingNow || orderingCart} disabled={!canCheckout || busy} onClick={() => void submitOrder()}>Place order</Button></Group>
+                    <Group><Button variant="default" disabled={busy} onClick={() => setStep(0)}>Back</Button><Button color="dark" loading={buyingNow || orderingCart} disabled={!canCheckout || busy} onClick={() => void submitOrder()}>{payMethod === "STRIPE" ? "Pay with Stripe" : "Place order"}</Button></Group>
                   </Stack>
                 )}
               </Paper>

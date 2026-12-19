@@ -4,6 +4,7 @@ const Review = require("../models/Review");
 const Order = require("../models/Order");
 const Product = require("../models/Product");
 const Workspace = require("../models/Workspace");
+const { addAIJob } = require("../queues/aiQueue");
 
 // ======================================
 // 1. ADD REVIEW
@@ -83,6 +84,9 @@ const createReview = async (req, res) => {
       comment,
       isVerifiedPurchase: true,
     });
+
+    addAIJob("analyze-review", { reviewId: review._id.toString() })
+      .catch((error) => console.error("AI job enqueue failed:", error.message));
 
     res.status(201).json({
       success: true,

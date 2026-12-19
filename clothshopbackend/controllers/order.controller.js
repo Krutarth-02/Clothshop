@@ -6,6 +6,7 @@ const Product = require("../models/Product");
 const Workspace = require("../models/Workspace");
 const Payment = require("../models/Payment");
 const createNotification = require("../services/notificationService");
+const { addOrderJob } = require("../queues/orderQueue");
 const { indexProduct } = require("../services/elasticsearchService");
 const { clearProductSearchCache } = require("../services/redisService");
 
@@ -216,7 +217,7 @@ const createOrder = async (req, res) => {
       user: req.user._id,
       workspace: workspaceId,
       amount: totalAmount,
-      paymentMethod: paymentMethod === "COD" ? "COD" : "RAZORPAY",
+      paymentMethod: paymentMethod === "COD" ? "COD" : req.body.gateway === "STRIPE" ? "STRIPE" : "RAZORPAY",
       paymentStatus: "pending",
     });
     createdPayment = payment;
@@ -233,6 +234,7 @@ const createOrder = async (req, res) => {
     await cart.save();
 
     await Promise.all([refreshProductSearch(reservedProducts), notifyOrderCreated(order, req.user._id, workspace)]);
+    addOrderJob({ orderId: order._id.toString() }).catch((error) => console.error("Order job enqueue failed:", error.message));
 
     res.status(201).json({
       success: true,
@@ -270,7 +272,8 @@ const createBuyNowOrder = async (req, res) => {
     if (!mongoose.isValidObjectId(productId) || !Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
       return res.status(400).json({ success: false, message: "Select a valid product quantity." });
     }
-    if (paymentMethod !== "COD") return res.status(400).json({ success: false, message: "Cash on Delivery is the available payment method." });
+    const isStripe = paymentMethod === "ONLINE" && req.body.gateway === "STRIPE";
+    if (paymentMethod !== "COD" && !isStripe) return res.status(400).json({ success: false, message: "Choose Cash on Delivery or pay online with Stripe." });
     if (!shippingAddress || !shippingAddress.fullName || !shippingAddress.phone || !shippingAddress.addressLine || !shippingAddress.city || !shippingAddress.state || !shippingAddress.pincode) {
       return res.status(400).json({ success: false, message: "Complete shipping address is required." });
     }
@@ -302,14 +305,15 @@ const createBuyNowOrder = async (req, res) => {
       shippingFee: 0,
       discount: 0,
       totalAmount: subtotal,
-      paymentMethod: "COD",
+      paymentMethod: isStripe ? "ONLINE" : "COD",
       paymentStatus: "pending",
       orderStatus: "pending",
     });
     createdOrder = order;
-    const payment = await Payment.create({ order: order._id, user: req.user._id, workspace: workspace._id, amount: subtotal, paymentMethod: "COD", paymentStatus: "pending" });
+    const payment = await Payment.create({ order: order._id, user: req.user._id, workspace: workspace._id, amount: subtotal, paymentMethod: isStripe ? "STRIPE" : "COD", paymentStatus: "pending" });
     createdPayment = payment;
     await Promise.all([refreshProductSearch([reservedProduct]), notifyOrderCreated(order, req.user._id, workspace)]);
+    addOrderJob({ orderId: order._id.toString() }).catch((error) => console.error("Order job enqueue failed:", error.message));
     return res.status(201).json({ success: true, message: "Order created successfully", data: { order, payment } });
   } catch (error) {
     if (createdPayment) await Payment.deleteOne({ _id: createdPayment._id }).catch(() => {});
@@ -687,6 +691,7 @@ const cancelMyOrder = async (req, res) => {
 };
 
 module.exports = {
+  returnOrderStock,
   createOrder,
   createBuyNowOrder,
   getMyOrders,

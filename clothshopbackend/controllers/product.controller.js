@@ -6,6 +6,8 @@ const {
   indexProduct,
   removeProduct,
 } = require("../services/elasticsearchService");
+const { addProductJob } = require("../queues/productQueue");
+const { addAIJob } = require("../queues/aiQueue");
 
 const { clearProductSearchCache } = require("../services/redisService");
 
@@ -22,18 +24,31 @@ const getAdminWorkspaceIds = async (userId) => {
 // Helper: Elasticsearch sync
 const syncProduct = async (productId) => {
   try {
-    await indexProduct(productId);
-    await clearProductSearchCache();
+    await addProductJob(productId);
+
+    return true;
   } catch (error) {
-    console.error("Product search sync error:", error.message);
+    console.error("Product queue error:", error.message);
+
+    return false;
   }
 };
 
 // 1. CREATE PRODUCT - ADMIN
 const createProduct = async (req, res) => {
   try {
-    const { name, description, price, stock, category, images, image, color, size, workspace } =
-      req.body;
+    const {
+      name,
+      description,
+      price,
+      stock,
+      category,
+      images,
+      image,
+      color,
+      size,
+      workspace,
+    } = req.body;
 
     if (
       !name ||
@@ -88,20 +103,39 @@ const createProduct = async (req, res) => {
       price: Number(price),
       stock: Number(stock),
       category,
-      color: Array.isArray(color) ? [...new Set(color.map((value) => String(value).trim()).filter(Boolean))] : [],
-      size: Array.isArray(size) ? [...new Set(size.map((value) => String(value).trim()).filter(Boolean))] : [],
-      image: typeof image === "string" ? image.trim() : Array.isArray(images) ? String(images[0] || "").trim() : "",
+      color: Array.isArray(color)
+        ? [
+            ...new Set(
+              color.map((value) => String(value).trim()).filter(Boolean),
+            ),
+          ]
+        : [],
+      size: Array.isArray(size)
+        ? [
+            ...new Set(
+              size.map((value) => String(value).trim()).filter(Boolean),
+            ),
+          ]
+        : [],
+      image:
+        typeof image === "string"
+          ? image.trim()
+          : Array.isArray(images)
+            ? String(images[0] || "").trim()
+            : "",
       isActive: true,
       workspace: workspaceData._id,
       createdBy: req.user._id,
     });
-
-    await syncProduct(product._id);
+    const jobQueued = await syncProduct(product._id);
+    addAIJob("generate-description", { productId: product._id.toString() })
+      .catch((error) => console.error("AI job enqueue failed:", error.message));
 
     return res.status(201).json({
       success: true,
       message: "Product created successfully",
       product,
+      jobQueued,
     });
   } catch (error) {
     return res.status(500).json({
@@ -241,8 +275,7 @@ const getProductById = async (req, res) => {
     const product = await Product.findOne({
       _id: productId,
       isActive: { $ne: false },
-    })
-      .populate("workspace", "name slug logo status");
+    }).populate("workspace", "name slug logo status");
 
     if (!product || product.workspace?.status !== "active") {
       return res.status(404).json({
@@ -391,21 +424,35 @@ const updateProduct = async (req, res) => {
       }
     }
 
-    if (updates.category !== undefined && (typeof updates.category !== "string" || !updates.category.trim())) {
+    if (
+      updates.category !== undefined &&
+      (typeof updates.category !== "string" || !updates.category.trim())
+    ) {
       return res.status(400).json({
         success: false,
         message: "Category is required",
       });
     }
 
-    if (updates.category !== undefined) updates.category = updates.category.trim();
+    if (updates.category !== undefined)
+      updates.category = updates.category.trim();
 
     for (const field of ["color", "size"]) {
       if (updates[field] !== undefined) {
-        if (!Array.isArray(updates[field]) || updates[field].some((value) => typeof value !== "string")) {
-          return res.status(400).json({ success: false, message: `${field} must be a list of text values` });
+        if (
+          !Array.isArray(updates[field]) ||
+          updates[field].some((value) => typeof value !== "string")
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: `${field} must be a list of text values`,
+          });
         }
-        updates[field] = [...new Set(updates[field].map((value) => value.trim()).filter(Boolean))];
+        updates[field] = [
+          ...new Set(
+            updates[field].map((value) => value.trim()).filter(Boolean),
+          ),
+        ];
       }
     }
 
@@ -444,12 +491,13 @@ const updateProduct = async (req, res) => {
     Object.assign(product, updates);
     await product.save();
 
-    await syncProduct(product._id);
+    const jobQueued = await syncProduct(product._id);
 
     return res.status(200).json({
       success: true,
       message: "Product updated successfully",
       product,
+      jobQueued,
     });
   } catch (error) {
     return res.status(500).json({
@@ -495,6 +543,7 @@ const deleteProduct = async (req, res) => {
     // Soft delete to preserve order history
     product.isActive = false;
     await product.save();
+    const jobQueued = await syncProduct(product._id);
 
     try {
       await removeProduct(product._id);
@@ -506,6 +555,7 @@ const deleteProduct = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Product deactivated successfully",
+      jobQueued,
     });
   } catch (error) {
     return res.status(500).json({

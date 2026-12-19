@@ -3,7 +3,7 @@ import { useFormik } from "formik";
 import { ActionIcon, Badge, Button, Drawer, Group, Image, Menu as MantineMenu, Modal, Paper, SimpleGrid, Stack, Table, Text, TextInput, Textarea, ThemeIcon, Title } from "@mantine/core";
 import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
 import { useDispatch } from "react-redux";
-import { Boxes, Bell, Check, CheckCheck, ChevronDown, CreditCard, CircleDollarSign, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal, Package, Plus, Search, Settings, ShieldCheck, ShoppingBag, Star, Store, Sun, Tags, Trash2, UserRound, UserRoundSearch, Users, Warehouse } from "lucide-react";
+import { BarChart3, RefreshCw, Sparkles, Boxes, Bell, Check, CheckCheck, ChevronDown, CreditCard, CircleDollarSign, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal, Package, Plus, Search, Settings, ShieldCheck, ShoppingBag, Star, Store, Sun, Tags, Trash2, UserRound, UserRoundSearch, Users, Warehouse } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import ErrorAlert from "../../components/common/ErrorAlert";
@@ -18,7 +18,10 @@ import { api } from "../../redux/api/api";
 import { apiBaseUrl, clearSessionHints } from "../../redux/api/baseQueryWithAuth";
 import { handleAdminOrderNotificationUpdate } from "../../redux/auth/admin.dispacher";
 import adminDashboardStyles from "./adminDashboardStyles";
+import adminTheme from "./adminTheme";
 import AdminSection from "./AdminSection";
+import AdminAssistantWidget from "../../features/ai/components/AdminAssistantWidget";
+import AdminAssistant from "../../features/ai/components/AdminAssistant";
 import ActionMenu from "../../components/common/ActionMenu";
 import UserAvatar from "../../components/common/UserAvatar";
 
@@ -69,6 +72,9 @@ const navItems = [
   { label: "Customers", icon: Users, section: "customers" },
   { label: "Reviews", icon: Star, section: "reviews" },
   { label: "Payments", icon: CreditCard, section: "payments" },
+  { label: "Analytics", icon: BarChart3, section: "analytics" },
+  { label: "Notifications", icon: Bell, section: "notifications" },
+  { label: "AI Assistant", icon: Sparkles, section: "assistant" },
 ];
 
 export default function AdminDashboard({ colorScheme = "light", toggleColorScheme = () => {} }) {
@@ -76,6 +82,7 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
   const { pathname } = useLocation();
   const { section: routeSection } = useParams();
   const activeSection = routeSection || "dashboard";
+  const overviewActive = activeSection === "dashboard" || activeSection === "analytics";
   const dispatch = useDispatch();
   const [opened, { open, close }] = useDisclosure(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -98,18 +105,18 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
   const { currentData: adminProductSearch, isFetching: adminSearchLoading, isError: adminSearchError } = useGetSearchProductsQuery({ search: debouncedAdminSearch, workspace: selectedWorkspace?._id, page: 1, limit: 8 }, {
     skip: !selectedWorkspace?._id || debouncedAdminSearch.length < 2,
   });
-  const { currentData: productsResponse, isLoading: productsLoading } =
-    useGetWorkspaceProductsQuery({ workspaceId: selectedWorkspace?._id }, { skip: !selectedWorkspace?._id || activeSection !== "dashboard" });
-  const { currentData: ordersResponse, isLoading: ordersLoading } = useGetWorkspaceOrdersQuery(
+  const { currentData: productsResponse, isLoading: productsLoading, refetch: refetchProducts } =
+    useGetWorkspaceProductsQuery({ workspaceId: selectedWorkspace?._id }, { skip: !selectedWorkspace?._id || !overviewActive });
+  const { currentData: ordersResponse, isLoading: ordersLoading, refetch: refetchOrders } = useGetWorkspaceOrdersQuery(
     { workspaceId: selectedWorkspace?._id, page: 1, limit: 100 },
-    { skip: !selectedWorkspace?._id || activeSection !== "dashboard" },
+    { skip: !selectedWorkspace?._id || !overviewActive },
   );
   const { currentData: adminSearchOrdersResponse } = useGetWorkspaceOrdersQuery(
     { workspaceId: selectedWorkspace?._id, page: 1, limit: 100 },
     { skip: !selectedWorkspace?._id || debouncedAdminSearch.length < 2 },
   );
-  const { currentData: paymentsResponse, isLoading: paymentsLoading } = useGetWorkspacePaymentsQuery(selectedWorkspace?._id, {
-    skip: !selectedWorkspace?._id || activeSection !== "dashboard",
+  const { currentData: paymentsResponse, isLoading: paymentsLoading, refetch: refetchPayments } = useGetWorkspacePaymentsQuery(selectedWorkspace?._id, {
+    skip: !selectedWorkspace?._id || !overviewActive,
   });
   const products = productsResponse?.products || emptyProducts;
   const orders = ordersResponse?.data || emptyProducts;
@@ -170,11 +177,46 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
     dispatch(api.util.resetApiState());
     navigate("/admin/login", { replace: true });
   };
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshDashboard = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    const jobs = [refetch(), notificationsQuery.refetch?.()];
+    if (selectedWorkspace?._id) jobs.push(refetchProducts(), refetchOrders(), refetchPayments());
+    const results = await Promise.allSettled(jobs.filter(Boolean));
+    setRefreshing(false);
+    if (results.some((result) => result.status === "rejected")) toast.error("Some data could not be refreshed.");
+    else toast.success("Dashboard refreshed.");
+  };
+  const orderValue = orders.filter((order) => order.orderStatus !== "cancelled").reduce((sum, order) => sum + (Number(order.totalAmount) || 0), 0);
+  const averageOrder = orders.length ? orderValue / Math.max(1, orders.filter((order) => order.orderStatus !== "cancelled").length) : 0;
+  const analyticsView = isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <>
+    <div className="admin-heading-row"><div><Title order={1} className="admin-heading">Analytics</Title><Text c="dimmed" size="sm">Detailed insights about {selectedWorkspace?.name || "your store"}.</Text></div></div>
+    <SimpleGrid cols={{ base: 1, xs: 2, xl: 4 }} spacing="md" className="admin-stat-grid">
+      <StatCard label="Total revenue" value={paymentsLoading ? "—" : formatPrice(collectedRevenue)} note="Workspace order payments" tone="peach" icon={CircleDollarSign} />
+      <StatCard label="Total orders" value={ordersLoading ? "—" : (ordersResponse?.pagination?.total ?? orders.length).toLocaleString()} note="Orders in your workspace" tone="sage" icon={ShoppingBag} />
+      <StatCard label="Avg order value" value={ordersLoading ? "—" : formatPrice(averageOrder)} note="Excludes cancelled orders" tone="blue" icon={CreditCard} />
+      <StatCard label="Total customers" value={ordersLoading ? "—" : customerCount.toLocaleString()} note="From recent orders" tone="rose" icon={UserRoundSearch} />
+    </SimpleGrid>
+    <div className="admin-overview-top"><RevenueOverview orders={orders} loading={ordersLoading} /><AnalyticsOverview orders={orders} loading={ordersLoading} /></div>
+    <div className="admin-overview-bottom" style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(240px,1fr)" }}><TopProductsOverview orders={orders} products={products} loading={ordersLoading || productsLoading} onViewAll={() => navigate("/admin/products")} /><OrderStatusOverview orders={orders} total={ordersResponse?.pagination?.total ?? orders.length} /></div>
+  </>;
+  const notificationsView = <>
+    <div className="admin-heading-row"><div><Title order={1} className="admin-heading">Notifications</Title><Text c="dimmed" size="sm">Order activity for {selectedWorkspace?.name || "your store"}.</Text></div>
+      <Group gap="xs"><Button variant="light" color="dark" size="xs" leftSection={<CheckCheck size={15} />} loading={markingAllRead} disabled={!unreadNotifications.length} onClick={() => markAllNotificationsRead().unwrap().catch((error) => toast.error(error?.data?.message || "Unable to update notifications."))}>Mark all read</Button><Button variant="subtle" color="red" size="xs" leftSection={<Trash2 size={15} />} loading={deletingAllNotifications} disabled={!notifications.length} onClick={() => deleteAllNotifications().unwrap().catch((error) => toast.error(error?.data?.message || "Unable to clear notifications."))}>Clear all</Button></Group></div>
+    {notificationsQuery.isLoading ? <LoadingState label="Loading notifications" /> : notificationsQuery.isError ? <ErrorAlert title="Notifications could not load" onRetry={notificationsQuery.refetch} /> : notifications.length ? <Paper withBorder radius="md" className="kk-notice-list">{notifications.map((item) => <div key={item._id} className={`kk-notice${item.isRead ? "" : " unread"}`}>
+      <span className="kk-notice-icon"><Package size={18} /></span>
+      <button type="button" className="kk-notice-body" onClick={async () => { if (!item.isRead) { try { await markNotificationRead(item._id).unwrap(); } catch (error) { toast.error(error?.data?.message || "Unable to update notification."); } } navigate("/admin/orders"); }}><strong>{item.title}</strong><span>{item.message}</span><small>{formatDateTime(item.createdAt)}</small></button>
+      {!item.isRead && <Badge size="xs" color="violet">New</Badge>}
+      <ActionIcon variant="subtle" color="red" aria-label={`Remove ${item.title}`} onClick={() => deleteNotification(item._id).unwrap().catch((error) => toast.error(error?.data?.message || "Unable to remove notification."))}><Trash2 size={16} /></ActionIcon>
+    </div>)}</Paper> : <div className="admin-empty"><Bell size={24} /><Text fw={600}>No order notifications</Text><Text size="sm" c="dimmed">New customer orders will show here.</Text></div>}
+  </>;
+
   return (
     <div className="admin-dashboard" data-theme={colorScheme}>
-      <style>{adminDashboardStyles + adminOverviewStyles}</style>
+      <style>{adminDashboardStyles + adminOverviewStyles + adminTheme}</style>
       <aside className={`admin-sidebar${sidebarOpen ? " is-open" : ""}`}>
-        <Link to="/admin" className="admin-brand"><span className="admin-brand-mark">{workspaceLogo ? <img src={workspaceLogo} alt="" /> : <Boxes size={19} />}</span><span>{workspaceName}</span></Link>
+        <Link to="/admin" className="admin-brand"><span className="admin-brand-mark">{workspaceLogo ? <img src={workspaceLogo} alt="" /> : <Boxes size={19} />}</span><span className="admin-brand-copy"><strong>{workspaceName}</strong><small>Admin Panel</small></span></Link>
         <div className="admin-nav-label">GENERAL</div>
         <nav className="admin-nav" aria-label="Admin navigation">
           {navItems.map(({ label, icon, section }) => <Link key={label} to={section === "dashboard" ? "/admin" : `/admin/${section}`} onClick={() => setSidebarOpen(false)} className={`admin-nav-link${activeSection === section ? " active" : ""}`}>{createElement(icon, { size: 18, strokeWidth: 1.8 })}<span>{label}</span></Link>)}
@@ -191,7 +233,7 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
         <header className="admin-topbar">
           <Button className="admin-mobile-menu" variant="subtle" color="dark" onClick={() => setSidebarOpen((value) => !value)} aria-label="Toggle admin menu"><Menu size={20} /></Button>
           <div className="admin-search-container">
-            <div className="admin-search"><Search size={17} /><input aria-label="Search stock, orders, and products" placeholder="Search stock, orders, products" value={adminSearch} onChange={(event) => setAdminSearch(event.currentTarget.value)} onFocus={() => setSearchFocused(true)} onKeyDown={(event) => { if (event.key === "Escape") setSearchFocused(false); if (event.key === "Enter" && adminSearch.trim()) { setSearchFocused(false); const destination = matchingOrders.length ? "orders" : "products"; navigate(`/admin/${destination}?search=${encodeURIComponent(adminSearch.trim())}`); } }} /><button type="button" aria-label="Clear search" onClick={() => { setAdminSearch(""); setSearchFocused(true); }} style={{ border: 0, padding: 2, background: "transparent", color: "inherit", cursor: "pointer", visibility: adminSearch ? "visible" : "hidden" }}>×</button></div>
+            <label className="admin-search"><Search size={17} /><input aria-label="Search stock, orders, and products" placeholder="Search stock, orders, products" value={adminSearch} onChange={(event) => setAdminSearch(event.currentTarget.value)} onFocus={() => setSearchFocused(true)} onKeyDown={(event) => { if (event.key === "Escape") setSearchFocused(false); if (event.key === "Enter" && adminSearch.trim()) { setSearchFocused(false); const destination = matchingOrders.length ? "orders" : "products"; navigate(`/admin/${destination}?search=${encodeURIComponent(adminSearch.trim())}`); } }} /><span className="admin-search-hint" aria-hidden="true">Ctrl K</span><button type="button" aria-label="Clear search" onClick={() => { setAdminSearch(""); setSearchFocused(true); }} style={{ border: 0, padding: 2, background: "transparent", color: "inherit", cursor: "pointer", visibility: adminSearch ? "visible" : "hidden" }}>×</button></label>
             {searchFocused && adminSearch.trim().length >= 2 && <Paper className="admin-search-popover" withBorder radius="md" shadow="md">
               {adminSearchLoading && <Text size="xs" c="dimmed" p="sm">Searching workspace products…</Text>}
               {adminSearchError && <Text size="xs" c="red" p="sm">Product search is temporarily unavailable.</Text>}
@@ -209,21 +251,21 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
             { label: "Sign-in & security", icon: <ShieldCheck size={16} />, to: "/admin/account/security" },
             { label: "Workspace settings", icon: <Store size={16} />, to: "/admin/account/workspaces" },
           { label: "Sign out", icon: <LogOut size={16} />, action: signOut, disabled: isSigningOut, danger: true },
-          ]} target={<Button className="admin-account-trigger" variant="subtle" color="gray" aria-label="Open admin account menu" rightSection={<ChevronDown size={14} />}><UserAvatar user={admin} size={32} radius="xl" color="gray" variant="light" /><span className="admin-account-name">My account</span></Button>} /></Group>
+          ]} target={<Button className="admin-account-trigger" variant="subtle" color="gray" aria-label="Open admin account menu" rightSection={<ChevronDown size={14} />}><UserAvatar user={admin} size={32} radius="xl" color="gray" variant="light" /><span className="admin-account-name">{admin?.fullName || "My account"}</span></Button>} /></Group>
         </header>
 
         <div className="admin-content">
           {activeSection === "dashboard" && <div className="admin-heading-row">
-            <div><Text className="admin-eyebrow">STORE ADMINISTRATION</Text><Title order={1} className="admin-heading">Dashboard</Title><Text c="dimmed" size="sm">Here’s what’s happening with your {selectedWorkspace?.name || "store workspace"} today.</Text></div>
-            <Group gap="sm">{workspaces.length === 0 && <Button color="dark" leftSection={<Plus size={16} />} onClick={open}>Create workspace</Button>}</Group>
+            <div><Text className="admin-eyebrow">STORE ADMINISTRATION</Text><Title order={1} className="admin-heading">Dashboard</Title><Text c="dimmed" size="sm">Welcome back, {admin?.fullName?.split(" ")[0] || "Admin"}! 👋 Here’s what’s happening with {selectedWorkspace?.name || "your store"} today.</Text></div>
+            <Group gap="sm">{workspaces.length === 0 && <Button color="dark" leftSection={<Plus size={16} />} onClick={open}>Create workspace</Button>}<Button variant="default" className="kk-refresh-btn" leftSection={<RefreshCw size={16} className={refreshing ? "kk-spin" : ""} />} onClick={refreshDashboard} disabled={refreshing} aria-label="Refresh dashboard data">{refreshing ? "Refreshing…" : "Refresh"}</Button></Group>
           </div>}
 
-          {activeSection !== "dashboard" ? isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <AdminSection section={activeSection} workspace={selectedWorkspace} workspaces={workspaces} /> : isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <>
+          {activeSection === "analytics" ? analyticsView : activeSection === "notifications" ? notificationsView : activeSection === "assistant" ? (isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : selectedWorkspace ? <AdminAssistant key={selectedWorkspace._id} workspace={selectedWorkspace} /> : <div className="admin-empty"><Text fw={600}>Create a workspace first</Text><Text size="sm" c="dimmed">The assistant needs a store to analyse.</Text></div>) : activeSection !== "dashboard" ? isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <AdminSection section={activeSection} workspace={selectedWorkspace} workspaces={workspaces} /> : isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <>
             <SimpleGrid cols={{ base: 1, xs: 2, xl: 4 }} spacing="md" className="admin-stat-grid">
-              <StatCard label="Total revenue" value={paymentsLoading ? "—" : formatPrice(collectedRevenue)} note="Workspace order payments" tone="peach" icon={CircleDollarSign} />
+              <StatCard label="Total sales" value={paymentsLoading ? "—" : formatPrice(collectedRevenue)} note="Workspace order payments" tone="peach" icon={CircleDollarSign} />
               <StatCard label="Total orders" value={ordersLoading ? "—" : (ordersResponse?.pagination?.total ?? orders.length).toLocaleString()} note="Orders in your workspace" tone="sage" icon={ShoppingBag} />
               <StatCard label="Total customers" value={ordersLoading ? "—" : customerCount.toLocaleString()} note="From recent orders" tone="blue" icon={UserRoundSearch} />
-              <StatCard label="Total profit" value="—" note="Profit data is not available" tone="rose" icon={CreditCard} />
+              <StatCard label="Total products" value={productsLoading ? "—" : (productsResponse?.pagination?.total ?? products.length).toLocaleString()} note="Active in your catalogue" tone="rose" icon={ShoppingBag} />
             </SimpleGrid>
 
             <div className="admin-overview-top">
@@ -239,6 +281,7 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
         </div>
       </main>
 
+      {activeSection !== "assistant" && <AdminAssistantWidget workspace={selectedWorkspace} />}
       <Drawer opened={notificationsOpen} onClose={() => setNotificationsOpen(false)} position="right" title={<Group justify="space-between" wrap="nowrap" style={{ width: "100%" }}><Text fw={600}>Order notifications</Text><MantineMenu position="bottom-end" withinPortal><MantineMenu.Target><ActionIcon variant="subtle" color="gray" aria-label="Notification actions"><MoreHorizontal size={19} /></ActionIcon></MantineMenu.Target><MantineMenu.Dropdown><MantineMenu.Item leftSection={<CheckCheck size={15} />} disabled={!unreadNotifications.length || markingAllRead} onClick={() => markAllNotificationsRead().unwrap().then(() => toast.success("All notifications marked as read.")).catch((error) => toast.error(error?.data?.message || "Unable to update notifications."))}>Mark all as read</MantineMenu.Item><MantineMenu.Item color="red" leftSection={<Trash2 size={15} />} disabled={!notifications.length || deletingAllNotifications} onClick={() => deleteAllNotifications().unwrap().then(() => toast.success("All notifications removed.")).catch((error) => toast.error(error?.data?.message || "Unable to remove notifications."))}>Remove all</MantineMenu.Item></MantineMenu.Dropdown></MantineMenu></Group>} size="sm">
         <Stack gap="sm">
           <Text size="sm" c="dimmed">New customer orders for your workspace</Text>
@@ -262,11 +305,9 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
 }
 
 function StatCard({ label, value, note, tone, icon }) {
-  const iconColors = { peach: ["#7448e8", "#f2edff"], sage: ["#13a579", "#e9f8f2"], blue: ["#458fe3", "#eaf3ff"], rose: ["#e39841", "#fff4e8"] };
-  const [color, background] = iconColors[tone] || iconColors.peach;
-  return <Paper className={`admin-stat-card tone-${tone}`} withBorder style={{ minHeight: 68, padding: "9px 12px", display: "flex", alignItems: "center", gap: 10 }}>
-    <span style={{ display: "grid", width: 32, height: 32, flex: "0 0 auto", placeItems: "center", borderRadius: 9, color, background }}>{createElement(icon, { size: 16, strokeWidth: 1.8 })}</span>
-    <div style={{ minWidth: 0 }}><Text size="xs" c="dimmed" lineClamp={1}>{label}</Text><Text fw={650} style={{ fontSize: 18, lineHeight: 1.15 }} lineClamp={1}>{value}</Text><Text size="10px" c="dimmed" lineClamp={1}>{note}</Text></div>
+  return <Paper className={`admin-stat-card tone-${tone}`} withBorder>
+    <span className="admin-stat-icon">{createElement(icon, { size: 24, strokeWidth: 1.8 })}</span>
+    <div className="admin-stat-copy"><div className="admin-stat-label">{label}</div><div className="admin-stat-figure">{value}</div><div className="admin-stat-sub">{note}</div></div>
   </Paper>;
 }
 

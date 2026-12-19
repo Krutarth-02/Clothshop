@@ -146,7 +146,7 @@ const OrderHistory = () => {
               <Divider my="md" />
               <Group justify="space-between" gap="md">
                 <Text size="xs" c="dimmed">
-                  {paymentMethod === "COD" ? "Cash on delivery" : paymentMethod || "Payment method unavailable"}
+                  {paymentMethod === "COD" ? "Cash on delivery" : paymentMethod === "ONLINE" ? "Online payment (Stripe)" : paymentMethod || "Payment method unavailable"}
                 </Text>
                 <Stack gap={2} align="flex-end">
                   <Text size="xs" c="dimmed">

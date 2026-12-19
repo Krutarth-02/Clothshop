@@ -76,6 +76,16 @@ const ProductSchema = new mongoose.Schema(
       default: true,
       index: true,
     },
+    // AI-generated draft, kept separate for admin approval.
+    aiGeneratedDescription: {
+      type: String,
+      default: "",
+    },
+    embedding: {
+      type: [Number],
+      default: undefined,
+      select: false,
+    },
   },
   { timestamps: true },
 );

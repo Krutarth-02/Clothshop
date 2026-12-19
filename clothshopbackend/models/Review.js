@@ -50,6 +50,17 @@ const reviewSchema = new mongoose.Schema(
       maxlength: 1000,
     },
 
+    sentiment: {
+      type: String,
+      enum: ["positive", "neutral", "negative", ""],
+      default: "",
+    },
+
+    sentimentSummary: {
+      type: String,
+      default: "",
+    },
+
     images: [
       {
         type: String,

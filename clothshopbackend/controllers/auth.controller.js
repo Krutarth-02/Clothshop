@@ -2,6 +2,7 @@ const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
+const { addEmailJob } = require("../queues/emailQueue");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const {
@@ -392,6 +393,8 @@ const SignupUser = async (req, res, next) => {
     });
 
     await newUser.save();
+    addEmailJob({ to: newUser.email, subject: "Welcome!", text: "Welcome to our store." })
+      .catch((error) => console.error("Email job enqueue failed:", error.message));
     res.status(201).json({ message: "Registered successfully" });
   } catch (err) {
     next(err);

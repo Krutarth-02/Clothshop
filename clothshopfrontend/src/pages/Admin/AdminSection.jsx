@@ -1,14 +1,15 @@
 import { useMemo, useState } from "react";
 import { createElement } from "react";
 import { useFormik } from "formik";
-import { Badge, Button, Group, Modal, NumberInput, Pagination, Paper, Select, SimpleGrid, Stack, Switch, Table, TagsInput, Text, TextInput, Textarea, Title } from "@mantine/core";
+import { ActionIcon, Badge, Button, Group, Modal, NumberInput, Pagination, Paper, Select, SimpleGrid, Stack, Switch, Table, TagsInput, Text, TextInput, Textarea, Title } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { CircleDollarSign, Package, Plus, Star, Tags, Users, Warehouse } from "lucide-react";
+import { CircleDollarSign, Package, Pencil, Plus, Star, Tags, Trash2, Users, Warehouse } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import ErrorAlert from "../../components/common/ErrorAlert";
 import LoadingState from "../../components/common/Loader";
 import { formatPrice } from "../../components/product/productOptions";
+import { apiBaseUrl } from "../../redux/api/baseQueryWithAuth";
 import { useGetWorkspaceProductsQuery } from "../../redux/auth/productApi";
 import { useCreateWorkspaceCategoryMutation, useDeleteWorkspaceCategoryMutation, useGetWorkspaceCategoriesQuery, useUpdateWorkspaceCategoryMutation } from "../../redux/auth/categoryApi";
 import {
@@ -35,6 +36,13 @@ export default function AdminSection({ section, workspace }) {
   const [orderPage, setOrderPage] = useState(1);
   const [orderStatus, setOrderStatus] = useState("");
   const [orderSearch, setOrderSearch] = useState(() => searchParams.get("search") || "");
+  const urlSearch = searchParams.get("search") || "";
+  // Keep the filter in step when a link (e.g. an AI assistant card) changes ?search= on this page.
+  const [syncedUrlSearch, setSyncedUrlSearch] = useState(urlSearch);
+  if (urlSearch !== syncedUrlSearch) {
+    setSyncedUrlSearch(urlSearch);
+    if (urlSearch) { setSearch(urlSearch); setProductPage(1); }
+  }
   const [selectedOrder, setSelectedOrder] = useState(null);
   const productsQuery = useGetWorkspaceProductsQuery({ workspaceId: workspace?._id, page: productPage, limit: 50, search }, { skip: !workspace?._id || !["products", "inventory", "categories"].includes(section) });
   const categoryQuery = useGetWorkspaceCategoriesQuery(workspace?._id, { skip: !workspace?._id || !["products", "categories"].includes(section) });
@@ -195,7 +203,7 @@ function CategoriesPanel({ workspaceId, categories, onSelect }) {
   };
   return <>
     <Group justify="space-between"><Text size="sm" c="dimmed">Create and manage workspace categories. Categories with products cannot be deleted.</Text><Button color="dark" leftSection={<Plus size={16} />} onClick={openCreate}>Add category</Button></Group>
-    {!categories.length ? <EmptyPanel title="No categories yet" detail="Create your first category, then assign products to it." icon={Tags} /> : <Paper withBorder radius="md" p="md"><Table.ScrollContainer minWidth={760}><Table highlightOnHover><Table.Thead><Table.Tr><Table.Th>Category</Table.Th><Table.Th>Status</Table.Th><Table.Th>Products</Table.Th><Table.Th>Stock</Table.Th><Table.Th>Actions</Table.Th></Table.Tr></Table.Thead><Table.Tbody>{categories.map((category) => <Table.Tr key={category._id || category.slug}><Table.Td><Group gap="sm"><Tags size={17} color="var(--mantine-color-violet-6)" /><div><Text fw={600}>{category.name}</Text><Text size="xs" c="dimmed">{category.slug}</Text></div></Group></Table.Td><Table.Td><Badge color={category.isActive ? "teal" : "gray"} variant="light">{category.isActive ? "Active" : "Inactive"}</Badge></Table.Td><Table.Td>{category.productCount || 0}</Table.Td><Table.Td>{Number(category.stock || 0).toLocaleString()} units</Table.Td><Table.Td><Group gap="xs" wrap="nowrap"><Button size="xs" variant="light" onClick={() => onSelect(category.name)}>Products</Button>{category._id && <><Button size="xs" variant="light" color="dark" onClick={() => openEdit(category)}>Edit</Button><Button size="xs" variant="subtle" color="red" onClick={() => remove(category)}>Delete</Button></>}</Group></Table.Td></Table.Tr>)}</Table.Tbody></Table></Table.ScrollContainer></Paper>}
+    {!categories.length ? <EmptyPanel title="No categories yet" detail="Create your first category, then assign products to it." icon={Tags} /> : <SimpleGrid cols={{ base: 1, xs: 2, md: 3, xl: 4 }} spacing="lg">{categories.map((category) => <Paper key={category._id || category.slug} className="kk-category-card" withBorder radius="lg" p="lg"><span className="kk-category-icon"><Tags size={30} /></span><Text fw={650} size="lg" ta="center" lineClamp={1}>{category.name}</Text><Text size="sm" c="dimmed" ta="center">{category.productCount || 0} Products · {Number(category.stock || 0).toLocaleString()} units</Text><Badge color={category.isActive ? "teal" : "gray"} variant="light">{category.isActive ? "Active" : "Inactive"}</Badge><Group gap={6} justify="center" mt="xs"><Button size="compact-sm" variant="light" color="dark" onClick={() => onSelect(category.name)}>Products</Button>{category._id && <><ActionIcon variant="subtle" color="dark" aria-label={`Edit ${category.name}`} title="Edit" onClick={() => openEdit(category)}><Pencil size={16} /></ActionIcon><ActionIcon variant="subtle" color="red" aria-label={`Delete ${category.name}`} title="Delete" onClick={() => remove(category)}><Trash2 size={16} /></ActionIcon></>}</Group></Paper>)}</SimpleGrid>}
     <Modal opened={modalOpen} onClose={() => { modal.close(); setEditing(null); formik.resetForm(); }} title={editing ? "Edit category" : "Create category"} centered radius="lg">
       <form onSubmit={formik.handleSubmit}><Stack>
         <TextInput label="Name" required maxLength={100} {...formik.getFieldProps("name")} error={formik.touched.name && formik.errors.name} />
@@ -212,7 +220,7 @@ function CategoriesPanel({ workspaceId, categories, onSelect }) {
 
 function ProductsTable({ products, onEdit, onRemove }) {
   if (!products.length) return <EmptyPanel title="No products found" detail="Add your first product to this workspace." />;
-  return <Paper withBorder radius="md" p="md"><Table.ScrollContainer minWidth={720}><Table highlightOnHover><Table.Thead><Table.Tr><Table.Th>Product</Table.Th><Table.Th>Category</Table.Th><Table.Th>Price</Table.Th><Table.Th>Stock</Table.Th><Table.Th>Availability</Table.Th><Table.Th>Actions</Table.Th></Table.Tr></Table.Thead><Table.Tbody>{products.map((product) => <Table.Tr key={product._id}><Table.Td><Text size="sm" fw={600}>{product.name}</Text></Table.Td><Table.Td>{categoryName(product)}</Table.Td><Table.Td>{formatPrice(product.price)}</Table.Td><Table.Td>{product.stock ?? 0}</Table.Td><Table.Td><Badge color={Number(product.stock) > 0 ? "teal" : "red"} variant="light">{Number(product.stock) > 0 ? "In stock" : "Out of stock"}</Badge></Table.Td><Table.Td><Group gap="xs" wrap="nowrap"><Button size="xs" variant="light" color="dark" onClick={() => onEdit(product)}>Edit</Button><Button size="xs" variant="subtle" color="red" onClick={() => onRemove(product)}>Deactivate</Button></Group></Table.Td></Table.Tr>)}</Table.Tbody></Table></Table.ScrollContainer></Paper>;
+  return <Paper withBorder radius="md" p="md"><Table.ScrollContainer minWidth={720}><Table highlightOnHover><Table.Thead><Table.Tr><Table.Th>Product</Table.Th><Table.Th>Category</Table.Th><Table.Th>Price</Table.Th><Table.Th>Stock</Table.Th><Table.Th>Availability</Table.Th><Table.Th>Actions</Table.Th></Table.Tr></Table.Thead><Table.Tbody>{products.map((product) => <Table.Tr key={product._id}><Table.Td><Group gap="sm" wrap="nowrap"><Thumb product={product} /><Text size="sm" fw={600}>{product.name}</Text></Group></Table.Td><Table.Td>{categoryName(product)}</Table.Td><Table.Td fw={600}>{formatPrice(product.price)}</Table.Td><Table.Td>{product.stock ?? 0}</Table.Td><Table.Td><Badge color={Number(product.stock) > 0 ? "teal" : "red"} variant="light">{Number(product.stock) > 0 ? "In stock" : "Out of stock"}</Badge></Table.Td><Table.Td><Group gap={6} wrap="nowrap"><ActionIcon variant="subtle" color="dark" aria-label={`Edit ${product.name}`} title="Edit" onClick={() => onEdit(product)}><Pencil size={16} /></ActionIcon><ActionIcon variant="subtle" color="red" aria-label={`Deactivate ${product.name}`} title="Deactivate" onClick={() => onRemove(product)}><Trash2 size={16} /></ActionIcon></Group></Table.Td></Table.Tr>)}</Table.Tbody></Table></Table.ScrollContainer></Paper>;
 }
 
 function InventoryTable({ products, onUpdate, busy }) {
@@ -222,7 +230,7 @@ function InventoryTable({ products, onUpdate, busy }) {
 
 function InventoryRow({ product, onUpdate, busy }) {
   const formik = useFormik({ initialValues: { stock: Number(product.stock) || 0 }, enableReinitialize: true, validate: (values) => Number.isInteger(Number(values.stock)) && Number(values.stock) >= 0 ? {} : { stock: "Enter a whole number of units." }, onSubmit: (values) => onUpdate(product, Number(values.stock)) });
-  return <Table.Tr><Table.Td><Text size="sm" fw={600}>{product.name}</Text></Table.Td><Table.Td>{categoryName(product)}</Table.Td><Table.Td><NumberInput aria-label={`${product.name} stock`} min={0} allowDecimal={false} w={120} value={formik.values.stock} onChange={(value) => formik.setFieldValue("stock", value)} error={formik.touched.stock && formik.errors.stock} /></Table.Td><Table.Td><Button size="xs" variant="light" color="dark" loading={busy || formik.isSubmitting} disabled={Number(formik.values.stock) === (Number(product.stock) || 0)} onClick={() => formik.submitForm()}>Save stock</Button></Table.Td></Table.Tr>;
+  return <Table.Tr><Table.Td><Group gap="sm" wrap="nowrap"><Thumb product={product} /><Text size="sm" fw={600}>{product.name}</Text></Group></Table.Td><Table.Td>{categoryName(product)}</Table.Td><Table.Td><NumberInput aria-label={`${product.name} stock`} min={0} allowDecimal={false} w={120} value={formik.values.stock} onChange={(value) => formik.setFieldValue("stock", value)} error={formik.touched.stock && formik.errors.stock} /></Table.Td><Table.Td><Button size="xs" variant="light" color="dark" loading={busy || formik.isSubmitting} disabled={Number(formik.values.stock) === (Number(product.stock) || 0)} onClick={() => formik.submitForm()}>Save stock</Button></Table.Td></Table.Tr>;
 }
 
 function OrdersTable({ orders, onStatus, onView, busy }) {
@@ -256,5 +264,14 @@ function EmptyPanel({ title, detail, icon: Icon = Package }) {
   return <Paper withBorder radius="md" p="xl"><Stack align="center" ta="center" gap="sm">{createElement(Icon, { size: 26, color: "#85868c" })}<Text fw={600}>{title}</Text><Text size="sm" c="dimmed">{detail}</Text></Stack></Paper>;
 }
 
+function productImageUrl(product) {
+  const value = product.image || product.images?.[0] || product.colorImages?.[0]?.images?.[0] || "";
+  if (!value) return "";
+  return /^(https?:|data:|blob:)/i.test(value) ? value : `${apiBaseUrl.replace(/\/api\/?$/, "")}${value.startsWith("/") ? "" : "/"}${value}`;
+}
+function Thumb({ product }) {
+  const url = productImageUrl(product);
+  return <span className="kk-thumb">{url ? <img src={url} alt="" loading="lazy" /> : <Package size={16} />}</span>;
+}
 function categoryName(product) { return typeof product.category === "object" ? product.category?.name || "—" : product.category || "—"; }
 function formatDate(date) { return date ? new Date(date).toLocaleDateString() : "—"; }
