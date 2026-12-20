@@ -106,6 +106,10 @@ export default `
 .admin-dashboard .mantine-Button-root[data-variant="default"]{border-radius:10px;border-color:var(--kk-line)}
 .admin-dashboard[data-theme="dark"] .mantine-Button-root[data-variant="light"]{--button-bg:#2d2a4a!important;--button-hover:#37335c!important;--button-color:#c9c4ff!important}
 
+.kk-delivery-tab{padding:7px 14px;border-radius:999px;font-size:13px;font-weight:600;color:#5b6486;text-decoration:none;border:1px solid transparent}
+.kk-delivery-tab:hover{background:#eef0ff;color:#4f46e5}
+.kk-delivery-tab.active{background:#4f46e5;color:#fff}
+
 /* Refresh button */
 .admin-dashboard .kk-refresh-btn{height:42px;padding:0 16px;border-color:var(--kk-line);color:#1c2447;font-weight:600;background:#fff}
 .admin-dashboard .kk-refresh-btn:hover{color:#4f46e5;border-color:#c7cbf8;background:#f7f8ff}

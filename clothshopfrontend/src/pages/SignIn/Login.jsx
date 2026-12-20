@@ -22,6 +22,7 @@ const Login = () => {
     void dispatch(api.util.upsertQueryData("getProfile", undefined, { data: res.data }));
     toast.success(res.message);
     const productId = state?.productId;
+    if (res.data.role === "delivery_boy") { navigate("/delivery-boy/dashboard", { replace: true }); return; }
     navigate(typeof productId === "string" && /^[a-f\d]{24}$/i.test(productId)
       ? `/product/${productId}`
       : "/home", { replace: true });

@@ -17,7 +17,7 @@ import {
 
 import { AlertCircle, MessageCircle, RefreshCw, X } from "lucide-react";
 
-import { useChatWithAssistantMutation } from "../../../redux/auth/aiApi";
+import { useChatWithAssistantMutation } from "../../redux/auth/aiApi";
 
 import ChatMessage from "./ChatMessage";
 import ChatInput from "./ChatInput";

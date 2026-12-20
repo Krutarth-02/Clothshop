@@ -1,7 +1,7 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { ActionIcon, Text, Title, Tooltip } from "@mantine/core";
 import { Bot, Package, RotateCcw, SendHorizontal, Sparkles, TrendingUp, TriangleAlert, User, Warehouse } from "lucide-react";
-import { useChatWithAdminAssistantMutation } from "../../../redux/auth/aiApi";
+import { useChatWithAdminAssistantMutation } from "../../redux/auth/aiApi";
 import ProductCards from "./ProductCards";
 
 const suggestions = [

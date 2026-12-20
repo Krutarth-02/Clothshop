@@ -1,8 +1,8 @@
-import { Badge, Button, Drawer, Group, Modal, Paper, Pagination, PasswordInput, Select, SimpleGrid, Stack, Table, Text, TextInput, Title } from "@mantine/core";
+import { ActionIcon, Badge, Button, Drawer, Group, Indicator, Modal, Paper, Pagination, PasswordInput, Select, SimpleGrid, Stack, Table, Text, TextInput, Title } from "@mantine/core";
 import { useState } from "react";
 import { useFormik } from "formik";
 import { Link, useParams } from "react-router-dom";
-import { Activity, CreditCard, LayoutDashboard, LogOut, Menu, Moon, Package, ShieldCheck, ShoppingBag, Star, Store, Sun, UserRound, Users } from "lucide-react";
+import { Activity, Bell, CreditCard, LayoutDashboard, LogOut, Menu, Moon, Package, ShieldCheck, ShoppingBag, Star, Store, Sun, UserRound, Users } from "lucide-react";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -14,6 +14,9 @@ import { useGetProfileQuery, useLogoutMutation } from "../../redux/auth/authApi"
 import { useCreatePlatformAdminMutation, useGetPlatformOrdersQuery, useGetPlatformPaymentsQuery, useGetPlatformProductsQuery, useGetPlatformReviewsQuery, useGetPlatformUsersQuery, useGetPlatformWorkspacesQuery, useGetSuperAdminDashboardQuery, useGetSuperAdminSystemHealthQuery, useUpdatePlatformOrderStatusMutation, useUpdatePlatformProductStatusMutation, useUpdatePlatformReviewStatusMutation, useUpdatePlatformUserRoleMutation, useUpdatePlatformUserStatusMutation, useUpdatePlatformWorkspaceStatusMutation } from "../../redux/auth/superAdminApi";
 import ActionMenu from "../../components/common/ActionMenu";
 import UserAvatar from "../../components/common/UserAvatar";
+import NotificationDrawer from "../../components/layout/NotificationDrawer";
+import useBellRing from "../../hooks/useBellRing";
+import { useGetNotificationsQuery } from "../../redux/auth/notificationApi";
 
 const metrics = [
   ["totalUsers", "Customers"],
@@ -41,6 +44,10 @@ export default function SuperAdminDashboard({ colorScheme = "light", toggleColor
   const { currentData, isLoading, isError, refetch } = useGetSuperAdminDashboardQuery();
   const { currentData: profileResponse } = useGetProfileQuery();
   const superAdmin = profileResponse?.data;
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notificationsQuery = useGetNotificationsQuery(superAdmin?._id, { skip: !superAdmin?._id, pollingInterval: 60_000 });
+  const unreadCount = notificationsQuery.currentData?.data?.filter((item) => !item.isRead).length || 0;
+  const ringKey = useBellRing(unreadCount, notificationsQuery.isSuccess);
   const [logout, { isLoading: isSigningOut }] = useLogoutMutation();
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -64,7 +71,7 @@ export default function SuperAdminDashboard({ colorScheme = "light", toggleColor
     <style>{`.superadmin-shell{min-height:100vh;background:#f7f6fa;display:flex;color:#1d1c22}.superadmin-sidebar{position:fixed;inset:0 auto 0 0;height:100vh;overflow-y:auto;z-index:20;width:248px;box-sizing:border-box;background:#17171d;color:#fff;padding:22px 16px;display:flex;flex-direction:column;gap:24px}.superadmin-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 10px;font-size:18px;font-weight:700}.superadmin-brand-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#7650e8}.superadmin-nav{display:grid;gap:5px}.superadmin-nav-label{padding:0 10px;color:#85838e;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.superadmin-nav-link{height:42px;padding:0 10px;border-radius:8px;display:flex;align-items:center;gap:12px;color:#c8c7ce;text-decoration:none;font-size:13px}.superadmin-nav-link:hover{background:#24242c;color:#fff}.superadmin-nav-link.active{background:#292830;color:#fff}.superadmin-sidebar-foot{margin-top:auto;color:#8f8e98;font-size:11px;padding:10px}.superadmin-main{flex:1;min-width:0;margin-left:248px;padding:0 28px 22px;box-sizing:border-box;min-height:100vh}.superadmin-topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:26px;padding:15px 0;background:#f7f6faf2;backdrop-filter:blur(12px)}.superadmin-content{width:100%;max-width:none;margin:0}.superadmin-mobile-menu{display:none}.superadmin-shell[data-theme="dark"]{background:#111116;color:#f3f1f8}.superadmin-shell[data-theme="dark"] .superadmin-main{color:#f3f1f8}.superadmin-shell[data-theme="dark"] .superadmin-topbar{background:#111116f2}.superadmin-shell[data-theme="dark"] .superadmin-main .mantine-Paper-root{background:#211f29;color:#f3f1f8;border-color:#393742}.superadmin-shell[data-theme="dark"] .superadmin-main .mantine-Table-thead th{color:#c6c3d0}.superadmin-shell[data-theme="dark"] .superadmin-main .mantine-Table-tbody tr:hover{background:#2b2934}@media(max-width:820px){.superadmin-sidebar{display:none}.superadmin-main{margin-left:0;padding:0 16px 16px}.superadmin-mobile-menu{display:inline-flex}}`}</style>
     <div className="superadmin-shell" data-theme={colorScheme}>
       <aside className="superadmin-sidebar"><div className="superadmin-brand"><span className="superadmin-brand-mark"><Store size={19} /></span>HiFashionHub <Text span c="dimmed" size="xs" fw={500}>Platform</Text></div><div className="superadmin-nav"><Text className="superadmin-nav-label">Platform</Text>{navigation()}</div><div className="superadmin-sidebar-foot">Global administration</div></aside>
-      <main className="superadmin-main"><header className="superadmin-topbar"><Group gap="sm"><Button className="superadmin-mobile-menu" variant="default" p={8} onClick={() => setMobileNavOpen(true)} aria-label="Open navigation"><Menu size={18} /></Button><div><Text size="xs" c="dimmed">HiFashionHub / SUPER ADMIN</Text><Title order={2} size="h3">{pageTitle}</Title></div></Group><Group gap="xs"><Button variant="default" leftSection={colorScheme === "dark" ? <Sun size={16} /> : <Moon size={16} />} aria-label={`Switch to ${colorScheme === "dark" ? "light" : "dark"} theme`} onClick={toggleColorScheme}>{colorScheme === "dark" ? "Light mode" : "Dark mode"}</Button><ActionMenu label={superAdmin?.fullName || "Super administrator"} radius="md" items={[
+      <main className="superadmin-main"><header className="superadmin-topbar"><Group gap="sm"><Button className="superadmin-mobile-menu" variant="default" p={8} onClick={() => setMobileNavOpen(true)} aria-label="Open navigation"><Menu size={18} /></Button><div><Text size="xs" c="dimmed">HiFashionHub / SUPER ADMIN</Text><Title order={2} size="h3">{pageTitle}</Title></div></Group><Group gap="xs"><Indicator key={`dot-${ringKey}`} classNames={{ indicator: ringKey ? "badge-blink-dot" : undefined }} label={unreadCount > 9 ? "9+" : unreadCount} size={16} color="violet" disabled={!unreadCount} offset={4}><ActionIcon variant="default" size={36} aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`} onClick={() => setNotificationsOpen(true)}><span key={`bell-${ringKey}`} className={ringKey ? "bell-ring" : undefined}><Bell size={17} /></span></ActionIcon></Indicator><Button variant="default" leftSection={colorScheme === "dark" ? <Sun size={16} /> : <Moon size={16} />} aria-label={`Switch to ${colorScheme === "dark" ? "light" : "dark"} theme`} onClick={toggleColorScheme}>{colorScheme === "dark" ? "Light mode" : "Dark mode"}</Button><ActionMenu label={superAdmin?.fullName || "Super administrator"} radius="md" items={[
         { label: "Personal information", icon: <UserRound size={16} />, to: "/superadmin/account/profile" },
         { label: "Sign-in & security", icon: <ShieldCheck size={16} />, to: "/superadmin/account/security" },
         { label: "Users & admins", icon: <Users size={16} />, to: "/superadmin/accounts" },
@@ -76,6 +83,7 @@ export default function SuperAdminDashboard({ colorScheme = "light", toggleColor
         </div>
       </main>
     </div>
+    <NotificationDrawer open={notificationsOpen} handleClose={() => setNotificationsOpen(false)} signedIn query={notificationsQuery} />
     <Drawer opened={mobileNavOpen} onClose={() => setMobileNavOpen(false)} title="Super admin menu" size="280px"><div style={{ background: "#17171d", minHeight: "calc(100vh - 60px)", padding: 12 }}><Stack gap="xs">{navigation(() => setMobileNavOpen(false))}</Stack></div></Drawer>
   </>;
 }

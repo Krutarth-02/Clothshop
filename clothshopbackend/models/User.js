@@ -1,16 +1,25 @@
 const mongoose = require("mongoose");
 
-const savedAddressSchema = new mongoose.Schema({
-  label: { type: String, trim: true, maxlength: 40, default: "Home" },
-  fullName: { type: String, required: true, trim: true, maxlength: 200 },
-  phone: { type: String, required: true, trim: true, maxlength: 30 },
-  addressLine: { type: String, required: true, trim: true, maxlength: 300 },
-  city: { type: String, required: true, trim: true, maxlength: 100 },
-  state: { type: String, required: true, trim: true, maxlength: 100 },
-  pincode: { type: String, required: true, trim: true, maxlength: 20 },
-  country: { type: String, required: true, trim: true, maxlength: 100, default: "India" },
-  isDefault: { type: Boolean, default: false },
-}, { timestamps: true });
+const savedAddressSchema = new mongoose.Schema(
+  {
+    label: { type: String, trim: true, maxlength: 40, default: "Home" },
+    fullName: { type: String, required: true, trim: true, maxlength: 200 },
+    phone: { type: String, required: true, trim: true, maxlength: 30 },
+    addressLine: { type: String, required: true, trim: true, maxlength: 300 },
+    city: { type: String, required: true, trim: true, maxlength: 100 },
+    state: { type: String, required: true, trim: true, maxlength: 100 },
+    pincode: { type: String, required: true, trim: true, maxlength: 20 },
+    country: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 100,
+      default: "India",
+    },
+    isDefault: { type: Boolean, default: false },
+  },
+  { timestamps: true },
+);
 
 const UserSchema = mongoose.Schema(
   {
@@ -30,7 +39,7 @@ const UserSchema = mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["user", "admin", "superadmin"],
+      enum: ["user", "admin", "super_admin", "delivery_boy"],
       default: "user",
     },
     status: {
@@ -71,7 +80,8 @@ const UserSchema = mongoose.Schema(
 
 // Preserve profile photos from documents created before image became the single field.
 UserSchema.pre("init", function migrateLegacyProfileImage(document) {
-  if (!document.image && document.profilePicture?.url) document.image = document.profilePicture.url;
+  if (!document.image && document.profilePicture?.url)
+    document.image = document.profilePicture.url;
   delete document.profilePicture;
 });
 

@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import BrandLogo from "../common/BrandLogo";
 import NotificationDrawer from "./NotificationDrawer";
+import useBellRing from "../../hooks/useBellRing";
 import ProductSearch from "./ProductSearch";
 import DeleteAccountModal from "../common/DeleteAccountModal";
 
@@ -131,6 +132,7 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
     pollingInterval: 60_000,
   });
   const unreadCount = notifications.currentData?.data?.filter((item) => !item.isRead).length || 0;
+  const ringKey = useBellRing(unreadCount, notifications.isSuccess);
   const { pathname } = useLocation();
   const theme = useMantineTheme();
   const desktop = useMediaQuery(`(min-width: ${theme.breakpoints.xl})`);
@@ -248,6 +250,8 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
             {signedIn && (
               <>
                 <Indicator
+                  key={`dot-${ringKey}`}
+                  classNames={{ indicator: ringKey ? "badge-blink-dot" : undefined }}
                   disabled={!unreadCount}
                   size={8}
                   color="green"
@@ -269,7 +273,7 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
                       setNotificationsOpen(true);
                     }}
                   >
-                    <Bell size={20} />
+                    <span key={`bell-${ringKey}`} className={ringKey ? "bell-ring" : undefined}><Bell size={20} /></span>
                   </ActionIcon>
                 </Indicator>
                 <ActionIcon component={Link} to="/wishlist" variant="subtle" color="gray" size={actionSize}

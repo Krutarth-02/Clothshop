@@ -212,9 +212,8 @@ const NotificationDrawer = ({ open, handleClose, signedIn, query }) => {
                     : Bell;
               const unread = !notification.isRead;
               // Notification links must stay within the storefront.
-              const safeLink =
-                /^\/(?!\/)/.test(notification.link || "") &&
-                !/[\\\s]/.test(notification.link);
+              const rawLink = notification.link || notification.data?.link || "";
+              const safeLink = /^\/(?!\/)/.test(rawLink) && !/[\\\s]/.test(rawLink) ? rawLink : "";
               return (
                 <Paper
                   component="article"
@@ -286,7 +285,7 @@ const NotificationDrawer = ({ open, handleClose, signedIn, query }) => {
                     {safeLink && (
                       <Anchor
                         component={Link}
-                        to={notification.link}
+                        to={safeLink}
                         onClick={(event) => {
                           event.stopPropagation();
                           if (unread) markRead(notification._id).unwrap().catch((error) => toast.error(error?.data?.message || "Unable to mark notification as read."));

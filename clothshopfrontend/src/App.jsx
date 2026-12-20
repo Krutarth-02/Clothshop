@@ -3,6 +3,7 @@ import { createElement, lazy, Suspense, useState } from "react";
 import { Toaster } from "react-hot-toast";
 import { BrowserRouter, Link, Navigate, Route, Routes, useParams } from "react-router";
 import { Button, Container, MantineProvider, Stack, Title } from "@mantine/core";
+import { Notifications } from "@mantine/notifications";
 import MainLayout from "./routes/MainLayout";
 import PrivateRoute from "./routes/PrivateRoute";
 import PublicRoute from "./routes/PublicRoute";
@@ -21,7 +22,9 @@ const About = lazy(() => import("./pages/About/About"));
 const ProductDetails = lazy(() => import("./pages/Product/ProductDetails"));
 const Cart = lazy(() => import("./pages/Cart/Cart"));
 const Checkout = lazy(() => import("./pages/Cart/Checkout"));
+const DeliveryBoyRoutes = lazy(() => import("./routes/DeliveryBoyRoutes"));
 const PaymentResult = lazy(() => import("./pages/Cart/PaymentResult"));
+const CustomerDeliveryTracking = lazy(() => import("./features/tracking/CustomerDeliveryTracking"));
 const Profile = lazy(() => import("./pages/Profile/Profile"));
 const Wishlist = lazy(() => import("./pages/Wishlist/Wishlist"));
 const Contact = lazy(() => import("./pages/Contact/Contact"));
@@ -72,8 +75,10 @@ export default function App() {
 
   return <MantineProvider theme={theme} forceColorScheme={colorScheme}>
     <Toaster position="top-right" />
+    <Notifications position="top-right" />
     <BrowserRouter>
       <Routes>
+        <Route path="/delivery-boy/*" element={<RouteScreen component={DeliveryBoyRoutes} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
         <Route path="/admin/login" element={<RouteScreen component={AdminLogin} />} />
         <Route path="/admin/register" element={<RouteScreen component={AdminRegister} />} />
         <Route path="/superadmin/login" element={<RouteScreen component={SuperAdminLogin} />} />
@@ -87,6 +92,7 @@ export default function App() {
           <Route path="/admin" element={<RouteScreen component={AdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/account" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/account/:section" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
+          <Route path="/admin/delivery/*" element={<RouteScreen component={AdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/:section" element={<RouteScreen component={AdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/workspaces/:workspaceId" element={<LegacyWorkspaceRedirect />} />
           <Route path="/admin/workspaces/:workspaceId/:section" element={<LegacyWorkspaceRedirect />} />
@@ -111,6 +117,7 @@ export default function App() {
           <Route path="/wishlist" element={<RouteScreen component={Wishlist} />} />
           <Route element={<PrivateRoute />}>
             <Route path="/checkout" element={<RouteScreen component={Checkout} />} />
+            <Route path="/track-delivery/:deliveryId" element={<RouteScreen component={CustomerDeliveryTracking} />} />
             <Route path="/checkout/success" element={<RouteScreen component={PaymentResult} mode="success" />} />
             <Route path="/checkout/payment-cancelled" element={<RouteScreen component={PaymentResult} mode="cancelled" />} />
             <Route path="/home" element={<RouteScreen component={Home} />} />

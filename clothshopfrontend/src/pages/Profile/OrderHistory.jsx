@@ -3,6 +3,7 @@ import { Anchor, Badge, Box, Button, Divider, Group, Image, Modal, Paper, Rating
 import { Package, RefreshCw, ShoppingBag, Star, Truck, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useCancelMyOrderMutation, useGetMyOrdersQuery, useGetOrderByIdQuery } from "../../redux/auth/orderApi";
+import TrackOrderButton from "../../features/tracking/TrackOrderButton";
 import ErrorAlert from "../../components/common/ErrorAlert";
 import LoadingState from "../../components/common/Loader";
 import { useState } from "react";
@@ -170,6 +171,7 @@ const OrderHistory = () => {
           {detailQuery.isError && <ErrorAlert title="Could not refresh order details" message="Showing the order information already available." onRetry={detailQuery.refetch} />}
           <Group justify="space-between"><Text fw={600}>{order.orderNumber || "Order"}</Text><Badge color={orderStatusColors[order.orderStatus] || "gray"} variant="light">{order.orderStatus}</Badge></Group>
           {order.orderStatus === "cancelled" ? <Badge color="red" variant="light" w="fit-content">This order was cancelled</Badge> : <Stepper active={activeStep} size="xs" allowNextStepsSelect={false}>{steps.map((step) => <Stepper.Step key={step} label={step} />)}</Stepper>}
+          <TrackOrderButton orderId={order._id} orderStatus={order.orderStatus} />
           {order.trackingNumber && <Text size="sm"><Text span fw={600}>Tracking number: </Text>{order.trackingNumber}</Text>}
           <Divider />
           <Text fw={600} size="sm">Delivery address</Text>

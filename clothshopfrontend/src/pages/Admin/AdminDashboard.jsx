@@ -3,7 +3,7 @@ import { useFormik } from "formik";
 import { ActionIcon, Badge, Button, Drawer, Group, Image, Menu as MantineMenu, Modal, Paper, SimpleGrid, Stack, Table, Text, TextInput, Textarea, ThemeIcon, Title } from "@mantine/core";
 import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
 import { useDispatch } from "react-redux";
-import { BarChart3, RefreshCw, Sparkles, Boxes, Bell, Check, CheckCheck, ChevronDown, CreditCard, CircleDollarSign, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal, Package, Plus, Search, Settings, ShieldCheck, ShoppingBag, Star, Store, Sun, Tags, Trash2, UserRound, UserRoundSearch, Users, Warehouse } from "lucide-react";
+import { BarChart3, Truck, RefreshCw, Sparkles, Boxes, Bell, Check, CheckCheck, ChevronDown, CreditCard, CircleDollarSign, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal, Package, Plus, Search, Settings, ShieldCheck, ShoppingBag, Star, Store, Sun, Tags, Trash2, UserRound, UserRoundSearch, Users, Warehouse } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import ErrorAlert from "../../components/common/ErrorAlert";
@@ -20,8 +20,10 @@ import { handleAdminOrderNotificationUpdate } from "../../redux/auth/admin.dispa
 import adminDashboardStyles from "./adminDashboardStyles";
 import adminTheme from "./adminTheme";
 import AdminSection from "./AdminSection";
-import AdminAssistantWidget from "../../features/ai/components/AdminAssistantWidget";
-import AdminAssistant from "../../features/ai/components/AdminAssistant";
+import useBellRing from "../../hooks/useBellRing";
+import AdminDeliveryRoutes from "../../routes/AdminDeliveryRoutes";
+import AdminAssistantWidget from "../../features/components/AdminAssistantWidget";
+import AdminAssistant from "../../features/components/AdminAssistant";
 import ActionMenu from "../../components/common/ActionMenu";
 import UserAvatar from "../../components/common/UserAvatar";
 
@@ -72,6 +74,7 @@ const navItems = [
   { label: "Customers", icon: Users, section: "customers" },
   { label: "Reviews", icon: Star, section: "reviews" },
   { label: "Payments", icon: CreditCard, section: "payments" },
+  { label: "Delivery", icon: Truck, section: "delivery" },
   { label: "Analytics", icon: BarChart3, section: "analytics" },
   { label: "Notifications", icon: Bell, section: "notifications" },
   { label: "AI Assistant", icon: Sparkles, section: "assistant" },
@@ -81,7 +84,7 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { section: routeSection } = useParams();
-  const activeSection = routeSection || "dashboard";
+  const activeSection = routeSection || (pathname.startsWith("/admin/delivery") ? "delivery" : "dashboard");
   const overviewActive = activeSection === "dashboard" || activeSection === "analytics";
   const dispatch = useDispatch();
   const [opened, { open, close }] = useDisclosure(false);
@@ -131,6 +134,7 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
   const customerCount = new Set(orders.map((order) => order.user?._id || order.user?.email).filter(Boolean)).size;
   const notifications = (notificationsQuery.currentData?.data || []).filter((item) => item.type === "order" && (!item.workspace || !selectedWorkspace?._id || String(item.workspace?._id || item.workspace) === String(selectedWorkspace._id)));
   const unreadNotifications = notifications.filter((item) => !item.isRead);
+  const ringKey = useBellRing(unreadNotifications.length, notificationsQuery.isSuccess);
   const matchingOrders = debouncedAdminSearch.length >= 2 ? (adminSearchOrdersResponse?.data || emptyProducts).filter((order) => `${order.orderNumber || ""} ${order.user?.fullName || order.shippingAddress?.fullName || ""} ${order.user?.email || ""}`.toLowerCase().includes(debouncedAdminSearch.toLowerCase())).slice(0, 4) : [];
   const matchingProducts = adminProductSearch?.data || [];
 
@@ -246,7 +250,7 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
               {!adminSearchLoading && !adminSearchError && !matchingProducts.length && !matchingOrders.length && <Text size="xs" c="dimmed" p="sm">No products or recent orders match “{debouncedAdminSearch}”.</Text>}
             </Paper>}
           </div>
-          <Group gap={10} className="admin-top-actions"><ActionIcon variant="default" aria-label={`Switch to ${colorScheme === "dark" ? "light" : "dark"} theme`} onClick={toggleColorScheme}>{colorScheme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</ActionIcon><Button variant="subtle" color="gray" aria-label={`Notifications${unreadNotifications.length ? `, ${unreadNotifications.length} unread` : ""}`} onClick={() => setNotificationsOpen(true)} leftSection={<Bell size={17} />}>{unreadNotifications.length > 0 && <Badge size="xs" color="violet" circle>{unreadNotifications.length}</Badge>}</Button><ActionMenu label={admin?.fullName || "Administrator account"} radius="md" items={[
+          <Group gap={10} className="admin-top-actions"><ActionIcon variant="default" aria-label={`Switch to ${colorScheme === "dark" ? "light" : "dark"} theme`} onClick={toggleColorScheme}>{colorScheme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</ActionIcon><Button variant="subtle" color="gray" aria-label={`Notifications${unreadNotifications.length ? `, ${unreadNotifications.length} unread` : ""}`} onClick={() => setNotificationsOpen(true)} leftSection={<span key={`bell-${ringKey}`} className={ringKey ? "bell-ring" : undefined}><Bell size={17} /></span>}>{unreadNotifications.length > 0 && <Badge key={`badge-${ringKey}`} className={ringKey ? "badge-blink" : undefined} size="xs" color="violet" circle>{unreadNotifications.length}</Badge>}</Button><ActionMenu label={admin?.fullName || "Administrator account"} radius="md" items={[
             { label: "Personal information", icon: <UserRound size={16} />, to: "/admin/account/profile" },
             { label: "Sign-in & security", icon: <ShieldCheck size={16} />, to: "/admin/account/security" },
             { label: "Workspace settings", icon: <Store size={16} />, to: "/admin/account/workspaces" },
@@ -260,7 +264,7 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
             <Group gap="sm">{workspaces.length === 0 && <Button color="dark" leftSection={<Plus size={16} />} onClick={open}>Create workspace</Button>}<Button variant="default" className="kk-refresh-btn" leftSection={<RefreshCw size={16} className={refreshing ? "kk-spin" : ""} />} onClick={refreshDashboard} disabled={refreshing} aria-label="Refresh dashboard data">{refreshing ? "Refreshing…" : "Refresh"}</Button></Group>
           </div>}
 
-          {activeSection === "analytics" ? analyticsView : activeSection === "notifications" ? notificationsView : activeSection === "assistant" ? (isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : selectedWorkspace ? <AdminAssistant key={selectedWorkspace._id} workspace={selectedWorkspace} /> : <div className="admin-empty"><Text fw={600}>Create a workspace first</Text><Text size="sm" c="dimmed">The assistant needs a store to analyse.</Text></div>) : activeSection !== "dashboard" ? isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <AdminSection section={activeSection} workspace={selectedWorkspace} workspaces={workspaces} /> : isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <>
+          {activeSection === "delivery" ? <AdminDeliveryRoutes /> : activeSection === "analytics" ? analyticsView : activeSection === "notifications" ? notificationsView : activeSection === "assistant" ? (isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : selectedWorkspace ? <AdminAssistant key={selectedWorkspace._id} workspace={selectedWorkspace} /> : <div className="admin-empty"><Text fw={600}>Create a workspace first</Text><Text size="sm" c="dimmed">The assistant needs a store to analyse.</Text></div>) : activeSection !== "dashboard" ? isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <AdminSection section={activeSection} workspace={selectedWorkspace} workspaces={workspaces} /> : isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <>
             <SimpleGrid cols={{ base: 1, xs: 2, xl: 4 }} spacing="md" className="admin-stat-grid">
               <StatCard label="Total sales" value={paymentsLoading ? "—" : formatPrice(collectedRevenue)} note="Workspace order payments" tone="peach" icon={CircleDollarSign} />
               <StatCard label="Total orders" value={ordersLoading ? "—" : (ordersResponse?.pagination?.total ?? orders.length).toLocaleString()} note="Orders in your workspace" tone="sage" icon={ShoppingBag} />

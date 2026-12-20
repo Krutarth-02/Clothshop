@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const createDeliveryForOrder = require("../services/delivery/createDeliveryForOrder");
 
 const Order = require("../models/Order");
 const Cart = require("../models/Cart");
@@ -625,6 +626,7 @@ const updateOrderStatus = async (req, res) => {
     );
     if (!updatedOrder) return res.status(409).json({ success: false, message: "This order changed. Refresh and try again." });
     if (status === "cancelled" && order.stockReserved) await returnOrderStock(order);
+    if (["confirmed", "processing", "shipped"].includes(status)) await createDeliveryForOrder(updatedOrder);
 
     res.status(200).json({
       success: true,

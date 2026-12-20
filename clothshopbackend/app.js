@@ -25,7 +25,11 @@ app.use(
   }),
 );
 // Stripe webhooks need the raw body for signature verification, so mount before express.json().
-app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), require("./controllers/stripe.controller").webhook);
+app.post(
+  "/api/stripe/webhook",
+  express.raw({ type: "application/json" }),
+  require("./controllers/stripe.controller").webhook,
+);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use("/uploads", express.static(path.join(__dirname, "public", "uploads")));
@@ -47,6 +51,8 @@ const searchRoutes = require("./routes/search.routes");
 const workspaceRoutes = require("./routes/workspace.routes");
 const categoryRoutes = require("./routes/category.routes");
 const aiRoutes = require("./routes/ai.routes");
+const deliveryBoyRoutes = require("./routes/deliveryBoy.routes");
+const deliveryRoutes = require("./routes/delivery.routes");
 
 app.use("/api/auth", authRoute);
 app.use("/api/products", productRoute);
@@ -64,6 +70,8 @@ app.use("/api/search", searchRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/ai", aiRoutes);
+app.use("/api/delivery-boys", deliveryBoyRoutes);
+app.use("/api/deliveries", deliveryRoutes);
 
 app.use(errorHandler);
 

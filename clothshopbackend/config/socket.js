@@ -1,7 +1,10 @@
 const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
-const cookie = require("cookie");
+const { parseCookie } = require("cookie");
 const User = require("../models/User.js");
+const mongoose = require("mongoose");
+const Delivery = require("../models/Delivery");
+const { canTrackDelivery, FINISHED_STATUSES, deliveryRoom } = require("../services/delivery/trackingAccess");
 let io;
 
 const initializeSocket = (server) => {
@@ -15,7 +18,7 @@ const initializeSocket = (server) => {
   // Socket authentication
   io.use(async (socket, next) => {
     try {
-      const cookies = cookie.parse(socket.handshake.headers.cookie || "");
+      const cookies = parseCookie(socket.handshake.headers.cookie || "");
 
       const token = cookies.token || socket.handshake.auth?.token;
 
@@ -49,6 +52,26 @@ const initializeSocket = (server) => {
     socket.join(`role:${socket.user.role}`);
 
     console.log("User connected:", userId);
+
+    // Live delivery tracking: only people allowed to see a delivery may join its room.
+    socket.on("delivery:subscribe", async (payload, callback) => {
+      const reply = typeof callback === "function" ? callback : () => {};
+      try {
+        const deliveryId = payload?.deliveryId;
+        if (!mongoose.isValidObjectId(deliveryId)) return reply({ success: false, message: "Invalid delivery." });
+        const delivery = await Delivery.findById(deliveryId).select("customerId assignedTo workspaceId status").lean();
+        if (!delivery || FINISHED_STATUSES.includes(delivery.status) || !(await canTrackDelivery(socket.user, delivery))) {
+          return reply({ success: false, message: "Tracking is not available." });
+        }
+        await socket.join(deliveryRoom(deliveryId));
+        return reply({ success: true });
+      } catch {
+        return reply({ success: false, message: "Unable to subscribe." });
+      }
+    });
+    socket.on("delivery:unsubscribe", ({ deliveryId } = {}) => {
+      if (mongoose.isValidObjectId(deliveryId)) socket.leave(deliveryRoom(deliveryId));
+    });
 
     socket.on("disconnect", () => {
       console.log("User disconnected:", userId);

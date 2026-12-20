@@ -7,6 +7,7 @@ const getFrontendOrigin = require("../config/frontendOrigin");
 const createNotification = require("../services/notificationService");
 const { addOrderJob } = require("../queues/orderQueue");
 const { returnOrderStock } = require("./order.controller");
+const createDeliveryForOrder = require("../services/delivery/createDeliveryForOrder");
 
 const parseOrderIds = (value) => String(value || "").split(",").filter((id) => mongoose.isValidObjectId(id));
 
@@ -38,6 +39,7 @@ const markPaid = async (orderIds, session) => {
       console.error(`Stripe payment ${paymentIntent} succeeded for cancelled order ${orderId}; refund needed.`);
       continue;
     }
+    await createDeliveryForOrder(order);
     createNotification({
       recipient: order.user, workspace: order.workspace, type: "payment", title: "Payment received",
       message: `Payment for order ${order.orderNumber} was received.`, data: { orderId: String(order._id) }, dedupeKey: `stripe-paid-${order._id}`,
