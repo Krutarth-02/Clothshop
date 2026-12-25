@@ -12,7 +12,7 @@ const notificationWorker = new Worker(
     if (job.name === "whatsapp-order-created") {
       const result = await sendOrderCreatedMessage(job.data);
       if (result.skipped) console.warn("WhatsApp message skipped:", result.reason);
-      else console.log(`WhatsApp order message accepted by Meta for order ${job.data.orderNumber || job.data.orderId}: ${result.messageId}`);
+      else console.log(`WhatsApp order message accepted by ${result.provider} for order ${job.data.orderNumber || job.data.orderId}: ${result.messageId}`);
       return result;
     }
 
