@@ -7,6 +7,7 @@ const {
   getAllWorkspaces,
   getWorkspaceDetails,
   updateWorkspaceStatus,
+  updateWorkspaceSubscription,
   getAllProducts,
   updateProductStatus,
   getSystemHealth,
@@ -23,6 +24,7 @@ router.get("/system-health", getSystemHealth);
 router.get("/workspaces", getAllWorkspaces);
 router.get("/workspaces/:workspaceId", getWorkspaceDetails);
 router.patch("/workspaces/:workspaceId/status", updateWorkspaceStatus);
+router.patch("/workspaces/:workspaceId/subscription", updateWorkspaceSubscription);
 
 // Product management
 router.get("/products", getAllProducts);

@@ -62,16 +62,22 @@ function LegacyWorkspaceRedirect() {
   return <Navigate to={section ? `/admin/${section}` : "/admin"} replace />;
 }
 
+import { rememberThemeOrigin, runThemeTransition } from "./utils/themeTransition";
+
 export default function App() {
   const [colorScheme, setColorScheme] = useState(() => {
     try { return readStorage("theme") === "dark" ? "dark" : "light"; }
     catch { return "light"; }
   });
-  const toggleColorScheme = () => setColorScheme((previous) => {
-    const next = previous === "light" ? "dark" : "light";
-    try { writeStorage("theme", next); } catch { /* Keep the in-memory preference. */ }
-    return next;
-  });
+  // Every theme button in every portal calls this; the switch animates from the pressed button.
+  const toggleColorScheme = (event) => {
+    rememberThemeOrigin(event);
+    runThemeTransition(() => setColorScheme((previous) => {
+      const next = previous === "light" ? "dark" : "light";
+      try { writeStorage("theme", next); } catch { /* Keep the in-memory preference. */ }
+      return next;
+    }));
+  };
 
   return <MantineProvider theme={theme} forceColorScheme={colorScheme}>
     <Toaster position="top-right" />
@@ -86,12 +92,14 @@ export default function App() {
           <Route path="/superadmin" element={<RouteScreen component={SuperAdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/superadmin/account" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} isSuperAdmin />} />
           <Route path="/superadmin/account/:section" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} isSuperAdmin />} />
+          <Route path="/superadmin/m/:slug" element={<RouteScreen component={SuperAdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/superadmin/:section" element={<RouteScreen component={SuperAdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
         </Route>
         <Route element={<AdminRoute />}>
           <Route path="/admin" element={<RouteScreen component={AdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/account" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/account/:section" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
+          <Route path="/admin/m/:slug" element={<RouteScreen component={AdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/delivery/*" element={<RouteScreen component={AdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/:section" element={<RouteScreen component={AdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/workspaces/:workspaceId" element={<LegacyWorkspaceRedirect />} />

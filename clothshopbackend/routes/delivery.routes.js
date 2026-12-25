@@ -22,13 +22,14 @@ const {
   getMyDeliveryDetails,
 } = require("../controllers/delivery.controller");
 
+const { requireFeature } = require("../middlewares/subscription.middleware");
 const router = express.Router();
 const protect = [authMiddleware, resolveDeliveryWorkspace];
 
 // Admin
-router.get("/", protect, authorizeDeliveryAdmin, getAllDeliveries);
+router.get("/", protect, authorizeDeliveryAdmin, requireFeature("basicDelivery"), getAllDeliveries);
 
-router.post("/assign", protect, authorizeDeliveryAdmin, assignDelivery);
+router.post("/assign", protect, authorizeDeliveryAdmin, requireFeature("basicDelivery"), assignDelivery);
 
 // Live tracking
 router.get("/by-order/:orderId", protect, getDeliveryByOrder);

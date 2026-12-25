@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { PLAN_IDS } = require("../config/plans");
 
 const workspaceSchema = new mongoose.Schema(
   {
@@ -36,6 +37,15 @@ const workspaceSchema = new mongoose.Schema(
       type: String,
       enum: ["active", "suspended"],
       default: "active",
+    },
+
+    // Subscription plan. Absent on stores created before plans existed (treated as legacy full access).
+    subscription: {
+      plan: { type: String, enum: PLAN_IDS },
+      billingCycle: { type: String, enum: ["monthly", "yearly"] },
+      startedAt: { type: Date },
+      expiresAt: { type: Date },
+      updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     },
   },
   { timestamps: true },

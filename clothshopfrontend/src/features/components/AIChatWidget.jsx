@@ -27,7 +27,7 @@ function AIChatWidget() {
         <ActionIcon
           size={55}
           radius="xl"
-          color="blue"
+          color="sky"
           variant="filled"
           onClick={() => setOpened((value) => !value)}
         >

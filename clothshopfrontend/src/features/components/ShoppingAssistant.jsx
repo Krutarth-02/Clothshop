@@ -114,7 +114,7 @@ const ShoppingAssistant = ({ onClose }) => {
       }}
     >
       {/* Header */}
-      <Group justify="space-between" p="md" bg="blue.6" c="white">
+      <Group justify="space-between" p="md" bg="sky.6" c="white">
         <Group gap="xs">
           <MessageCircle size={25} />
 
@@ -164,7 +164,7 @@ const ShoppingAssistant = ({ onClose }) => {
 
           {isLoading && (
             <Group gap="xs">
-              <Loader size="sm" color="blue" />
+              <Loader size="sm" color="sky" />
 
               <Text size="xs" c="dimmed">
                 AI is thinking...

@@ -3,6 +3,7 @@ const router = express.Router();
 const authMiddleware = require("../middlewares/auth.middleware");
 const checkWorkspaceAccess = require("../middlewares/workspace.middleware");
 const  authorizeRoles  = require("../middlewares/role.middleware");
+const { enforceProductLimit } = require("../middlewares/subscription.middleware");
 const {
   createProduct,
   getAllProducts,
@@ -21,6 +22,7 @@ router.post(
   authMiddleware,
   authorizeRoles("admin", "superadmin"),
   checkWorkspaceAccess,
+  enforceProductLimit,
   createProduct,
 );
 

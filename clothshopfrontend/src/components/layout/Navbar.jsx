@@ -273,7 +273,7 @@ const Navbar = ({ colorScheme, toggleColorScheme }) => {
                       setNotificationsOpen(true);
                     }}
                   >
-                    <span key={`bell-${ringKey}`} className={ringKey ? "bell-ring" : undefined}><Bell size={20} /></span>
+                    <Bell size={20} />
                   </ActionIcon>
                 </Indicator>
                 <ActionIcon component={Link} to="/wishlist" variant="subtle" color="gray" size={actionSize}

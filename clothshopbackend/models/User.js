@@ -57,6 +57,8 @@ const UserSchema = mongoose.Schema(
     city: { type: String },
     country: { type: String },
     phone: { type: String },
+    // Customer agreed to get order updates on WhatsApp (asked at checkout). Never message anyone without this.
+    whatsappOptIn: { type: Boolean, default: false },
     addresses: { type: [savedAddressSchema], default: [] },
     image: { type: String, default: "" },
     rememberMe: { type: Boolean, default: false },

@@ -1,7 +1,7 @@
 ﻿import { useMemo, useRef, useState } from "react";
 import { useFormik } from "formik";
 import {
-  Anchor, Badge, Button, Container, Grid, Group, Image, Paper, Radio,
+  Anchor, Badge, Button, Checkbox, Container, Grid, Group, Image, Paper, Radio,
   SimpleGrid, Stack, Stepper, Text, TextInput, ThemeIcon, Title,
 } from "@mantine/core";
 import { ArrowLeft, Check, Truck } from "lucide-react";
@@ -40,6 +40,9 @@ export default function Checkout() {
   const purchase = state?.purchase;
   const isBuyNow = Boolean(purchase?.productId);
   const { currentData: profileResponse, isLoading: profileLoading } = useGetProfileQuery();
+  // WhatsApp order updates: starts from what the customer chose last time, nothing is pre-ticked for new customers.
+  const [whatsappChoice, setWhatsappChoice] = useState(null);
+  const whatsappOptIn = whatsappChoice ?? Boolean(profileResponse?.data?.whatsappOptIn);
   const { currentData: orderResponse, isLoading: ordersLoading } = useGetMyOrdersQuery({ page: 1, limit: 1 });
   const { currentData: cartResponse, isLoading: cartLoading, isError: cartError, refetch: refetchCart } = useGetCartQuery(undefined, { skip: isBuyNow });
   const { currentData: productResponse, isLoading: productLoading, isError: productError, refetch: refetchProduct } = useGetProductByIdQuery(
@@ -113,7 +116,7 @@ export default function Checkout() {
     setOrderError("");
     const created = [];
     const online = payMethod === "STRIPE";
-    const orderPayload = online ? { paymentMethod: "ONLINE", gateway: "STRIPE" } : { paymentMethod: "COD" };
+    const orderPayload = { ...(online ? { paymentMethod: "ONLINE", gateway: "STRIPE" } : { paymentMethod: "COD" }), whatsappOptIn };
     let payOrderIds = null;
     try {
       const shippingAddress = Object.fromEntries(Object.entries(formik.values).map(([key, value]) => [key, value.trim()]));
@@ -206,6 +209,9 @@ export default function Checkout() {
                     <Radio.Group value={payMethod} onChange={setPayMethod} aria-label="Payment method">
                       <Stack gap="md"><Radio value="STRIPE" label="Pay online with Stripe" description="Cards and wallets on Stripe's secure page (test mode: use card 4242 4242 4242 4242)." /></Stack>
                     </Radio.Group>
+                    <Checkbox checked={whatsappOptIn} onChange={(event) => setWhatsappChoice(event.currentTarget.checked)}
+                      label="Send my order updates on WhatsApp"
+                      description={formik.values.phone ? `We'll message ${formik.values.phone} when your order is received. You can change this at any time at checkout.` : "We'll message the phone number from your delivery address."} />
                     <Paper p="md" bg="var(--mantine-color-default-hover)">
                       <Group gap="xs"><Truck size={17} /><Text fw={600}>Deliver to</Text></Group>
                       <Text size="sm" mt="xs">{formik.values.fullName}</Text>
