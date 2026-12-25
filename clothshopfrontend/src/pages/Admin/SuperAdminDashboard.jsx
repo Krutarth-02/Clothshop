@@ -1,8 +1,8 @@
 import { ActionIcon, Badge, Button, Drawer, Group, Indicator, Modal, Paper, Pagination, PasswordInput, Select, SimpleGrid, Stack, Table, Text, TextInput, Title } from "@mantine/core";
 import { useState } from "react";
 import { useFormik } from "formik";
-import { Link, useParams } from "react-router-dom";
-import { Activity, Bell, CreditCard, LayoutDashboard, LogOut, Menu, Moon, Package, ShieldCheck, ShoppingBag, Star, Store, Sun, UserRound, Users } from "lucide-react";
+import { useLocation, useParams } from "react-router-dom";
+import { Activity, Bell, ChevronDown, CreditCard, LayoutDashboard, LogOut, Menu, Moon, Package, ShieldCheck, ShoppingBag, Star, Store, Sun, UserRound, Users } from "lucide-react";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -16,6 +16,13 @@ import ActionMenu from "../../components/common/ActionMenu";
 import UserAvatar from "../../components/common/UserAvatar";
 import NotificationDrawer from "../../components/layout/NotificationDrawer";
 import useBellRing from "../../hooks/useBellRing";
+import SuperAdminSidebarNav, { superAdminSidebarStyles } from "./SuperAdminSidebarNav";
+import SuperAdminModulePage from "./SuperAdminModulePage";
+import SuperAdminTopSearch, { superAdminTopbarStyles } from "./SuperAdminTopSearch";
+import { findNavItem } from "./superAdminNav";
+import adminDashboardStyles from "./adminDashboardStyles";
+import portalTheme from "./portalTheme";
+import adminTheme from "./adminTheme";
 import { useGetNotificationsQuery } from "../../redux/auth/notificationApi";
 
 const metrics = [
@@ -37,9 +44,22 @@ const superAdminMenus = [
   { label: "System health", section: "system", icon: Activity },
 ];
 
+const pageSubtitles = {
+  dashboard: "A snapshot of the whole platform.",
+  accounts: "Customers and store admins across every store.",
+  workspaces: "Every store and who runs it.",
+  products: "Products listed across the platform.",
+  orders: "Orders placed across all stores.",
+  payments: "Payments collected across all stores.",
+  reviews: "Customer reviews waiting on moderation and approved ones.",
+  system: "Health of the services the platform runs on.",
+};
+
 export default function SuperAdminDashboard({ colorScheme = "light", toggleColorScheme = () => {} }) {
   const { section: routeSection } = useParams();
-  const section = superAdminMenus.some((item) => item.section === routeSection) ? routeSection : "dashboard";
+  const { pathname } = useLocation();
+  const soonSlug = pathname.startsWith("/superadmin/m/") ? pathname.split("/").pop() : null;
+  const section = soonSlug ? "soon" : superAdminMenus.some((item) => item.section === routeSection) ? routeSection : "dashboard";
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { currentData, isLoading, isError, refetch } = useGetSuperAdminDashboardQuery();
   const { currentData: profileResponse } = useGetProfileQuery();
@@ -65,26 +85,35 @@ export default function SuperAdminDashboard({ colorScheme = "light", toggleColor
   };
   const data = currentData?.data;
 
-  const pageTitle = superAdminMenus.find((item) => item.section === section)?.label || "Dashboard";
-  const navigation = (onNavigate = () => {}) => superAdminMenus.map(({ label, section: itemSection, icon: Icon }) => <Link key={itemSection} to={itemSection === "dashboard" ? "/superadmin" : `/superadmin/${itemSection}`} onClick={onNavigate} className={`superadmin-nav-link${section === itemSection ? " active" : ""}`}><Icon size={18} strokeWidth={1.8} /><span>{label}</span></Link>);
+  const pageTitle = section === "soon" ? (findNavItem(soonSlug)?.item.label || "Coming soon") : superAdminMenus.find((item) => item.section === section)?.label || "Dashboard";
   return <>
-    <style>{`.superadmin-shell{min-height:100vh;background:#f7f6fa;display:flex;color:#1d1c22}.superadmin-sidebar{position:fixed;inset:0 auto 0 0;height:100vh;overflow-y:auto;z-index:20;width:248px;box-sizing:border-box;background:#17171d;color:#fff;padding:22px 16px;display:flex;flex-direction:column;gap:24px}.superadmin-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 10px;font-size:18px;font-weight:700}.superadmin-brand-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#7650e8}.superadmin-nav{display:grid;gap:5px}.superadmin-nav-label{padding:0 10px;color:#85838e;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.superadmin-nav-link{height:42px;padding:0 10px;border-radius:8px;display:flex;align-items:center;gap:12px;color:#c8c7ce;text-decoration:none;font-size:13px}.superadmin-nav-link:hover{background:#24242c;color:#fff}.superadmin-nav-link.active{background:#292830;color:#fff}.superadmin-sidebar-foot{margin-top:auto;color:#8f8e98;font-size:11px;padding:10px}.superadmin-main{flex:1;min-width:0;margin-left:248px;padding:0 28px 22px;box-sizing:border-box;min-height:100vh}.superadmin-topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:26px;padding:15px 0;background:#f7f6faf2;backdrop-filter:blur(12px)}.superadmin-content{width:100%;max-width:none;margin:0}.superadmin-mobile-menu{display:none}.superadmin-shell[data-theme="dark"]{background:#111116;color:#f3f1f8}.superadmin-shell[data-theme="dark"] .superadmin-main{color:#f3f1f8}.superadmin-shell[data-theme="dark"] .superadmin-topbar{background:#111116f2}.superadmin-shell[data-theme="dark"] .superadmin-main .mantine-Paper-root{background:#211f29;color:#f3f1f8;border-color:#393742}.superadmin-shell[data-theme="dark"] .superadmin-main .mantine-Table-thead th{color:#c6c3d0}.superadmin-shell[data-theme="dark"] .superadmin-main .mantine-Table-tbody tr:hover{background:#2b2934}@media(max-width:820px){.superadmin-sidebar{display:none}.superadmin-main{margin-left:0;padding:0 16px 16px}.superadmin-mobile-menu{display:inline-flex}}`}</style>
+    <style>{adminDashboardStyles + adminTheme.replaceAll(".admin-dashboard", ".superadmin-shell") + superAdminSidebarStyles + portalTheme + superAdminTopbarStyles + `.superadmin-shell{min-height:100vh;background:#f0f9ff;display:flex;color:#0c2a3f}.superadmin-sidebar{position:fixed;inset:0 auto 0 0;height:100vh;overflow-y:auto;z-index:20;width:248px;box-sizing:border-box;background:#0c2a3f;color:#fff;padding:22px 16px;display:flex;flex-direction:column;gap:24px}.superadmin-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 10px;font-size:18px;font-weight:700}.superadmin-brand-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#0ea5e9}.superadmin-nav{display:grid;gap:5px}.superadmin-nav-label{padding:0 10px;color:#8fc4e3;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.superadmin-nav-link{height:42px;padding:0 10px;border-radius:8px;display:flex;align-items:center;gap:12px;color:#e0f2fe;text-decoration:none;font-size:13px}.superadmin-nav-link:hover{background:#143049;color:#fff}.superadmin-nav-link.active{background:#0369a1;color:#fff}.superadmin-sidebar-foot{margin-top:auto;color:#a9d4ee;font-size:11px;padding:10px}.superadmin-main{flex:1;min-width:0;margin-left:248px;padding:0 28px 22px;box-sizing:border-box;min-height:100vh}.superadmin-topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:26px;padding:15px 0;background:#f0f9fff2;backdrop-filter:blur(12px)}.superadmin-content{width:100%;max-width:none;margin:0}.superadmin-mobile-menu{display:none}.superadmin-shell[data-theme="dark"]{background:#07131d;color:#e8f4fc}.superadmin-shell[data-theme="dark"] .superadmin-main{color:#e8f4fc}.superadmin-shell[data-theme="dark"] .superadmin-topbar{background:#07131df2}.superadmin-shell[data-theme="dark"] .superadmin-main .mantine-Paper-root{background:#211f29;color:#e8f4fc;border-color:#1f3f57}.superadmin-shell[data-theme="dark"] .superadmin-main .mantine-Table-thead th{color:#c6c3d0}.superadmin-shell[data-theme="dark"] .superadmin-main .mantine-Table-tbody tr:hover{background:#2b2934}@media(max-width:820px){.superadmin-sidebar{display:none}.superadmin-main{margin-left:0;padding:0 16px 16px}.superadmin-mobile-menu{display:inline-flex}}`}</style>
     <div className="superadmin-shell" data-theme={colorScheme}>
-      <aside className="superadmin-sidebar"><div className="superadmin-brand"><span className="superadmin-brand-mark"><Store size={19} /></span>HiFashionHub <Text span c="dimmed" size="xs" fw={500}>Platform</Text></div><div className="superadmin-nav"><Text className="superadmin-nav-label">Platform</Text>{navigation()}</div><div className="superadmin-sidebar-foot">Global administration</div></aside>
-      <main className="superadmin-main"><header className="superadmin-topbar"><Group gap="sm"><Button className="superadmin-mobile-menu" variant="default" p={8} onClick={() => setMobileNavOpen(true)} aria-label="Open navigation"><Menu size={18} /></Button><div><Text size="xs" c="dimmed">HiFashionHub / SUPER ADMIN</Text><Title order={2} size="h3">{pageTitle}</Title></div></Group><Group gap="xs"><Indicator key={`dot-${ringKey}`} classNames={{ indicator: ringKey ? "badge-blink-dot" : undefined }} label={unreadCount > 9 ? "9+" : unreadCount} size={16} color="violet" disabled={!unreadCount} offset={4}><ActionIcon variant="default" size={36} aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`} onClick={() => setNotificationsOpen(true)}><span key={`bell-${ringKey}`} className={ringKey ? "bell-ring" : undefined}><Bell size={17} /></span></ActionIcon></Indicator><Button variant="default" leftSection={colorScheme === "dark" ? <Sun size={16} /> : <Moon size={16} />} aria-label={`Switch to ${colorScheme === "dark" ? "light" : "dark"} theme`} onClick={toggleColorScheme}>{colorScheme === "dark" ? "Light mode" : "Dark mode"}</Button><ActionMenu label={superAdmin?.fullName || "Super administrator"} radius="md" items={[
-        { label: "Personal information", icon: <UserRound size={16} />, to: "/superadmin/account/profile" },
-        { label: "Sign-in & security", icon: <ShieldCheck size={16} />, to: "/superadmin/account/security" },
-        { label: "Users & admins", icon: <Users size={16} />, to: "/superadmin/accounts" },
-        { label: "System health", icon: <Activity size={16} />, to: "/superadmin/system" },
-        { label: "Sign out", icon: <LogOut size={16} />, action: signOut, disabled: isSigningOut, danger: true },
-      ]} target={<Button variant="subtle" color="gray" aria-label="Open super admin account menu" rightSection={<span>⌄</span>}><Group gap="xs" wrap="nowrap"><UserAvatar user={superAdmin} size={36} /><Text size="sm">My account</Text></Group></Button>} /></Group></header>
-        <div className="superadmin-content">{section === "dashboard" && <Stack gap="lg">{isLoading ? <LoadingState label="Loading dashboard" /> : isError ? <ErrorAlert title="Dashboard could not load" onRetry={refetch} /> : <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="md">{metrics.map(([key, label]) => <Paper key={key} withBorder radius="md" p="lg"><Text size="sm" c="dimmed">{label}</Text><Title order={2} mt="xs">{data?.[key] ?? 0}</Title></Paper>)}</SimpleGrid>}<SystemHealthPanel /></Stack>}
+      <aside className="superadmin-sidebar nv"><div className="superadmin-brand"><span className="superadmin-brand-mark"><Store size={19} /></span><span className="sa-brand-copy"><strong>Ecommerce SaaS</strong><small>Super Admin Control Center</small></span></div><SuperAdminSidebarNav onSignOut={signOut} signingOut={isSigningOut} /><div className="superadmin-sidebar-foot">Super Admin</div></aside>
+      <main className="superadmin-main"><header className="superadmin-topbar">
+          <Button className="superadmin-mobile-menu" variant="default" p={8} onClick={() => setMobileNavOpen(true)} aria-label="Open navigation"><Menu size={18} /></Button>
+          <SuperAdminTopSearch />
+          <Group gap={10} className="admin-top-actions">
+            <ActionIcon variant="default" aria-label={`Switch to ${colorScheme === "dark" ? "light" : "dark"} theme`} onClick={toggleColorScheme}>{colorScheme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</ActionIcon>
+            <Indicator key={`dot-${ringKey}`} classNames={{ indicator: ringKey ? "badge-blink-dot" : undefined }} label={unreadCount > 9 ? "9+" : unreadCount} size={16} color="violet" disabled={!unreadCount} offset={4}>
+              <ActionIcon variant="default" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`} onClick={() => setNotificationsOpen(true)}><Bell size={17} /></ActionIcon>
+            </Indicator>
+            <ActionMenu label={superAdmin?.fullName || "Super administrator"} radius="md" items={[
+              { label: "Personal information", icon: <UserRound size={16} />, to: "/superadmin/account/profile" },
+              { label: "Sign-in & security", icon: <ShieldCheck size={16} />, to: "/superadmin/account/security" },
+              { label: "Users & admins", icon: <Users size={16} />, to: "/superadmin/accounts" },
+              { label: "System health", icon: <Activity size={16} />, to: "/superadmin/system" },
+              { label: "Sign out", icon: <LogOut size={16} />, action: signOut, disabled: isSigningOut, danger: true },
+            ]} target={<Button className="admin-account-trigger" variant="subtle" color="gray" aria-label="Open super admin account menu" rightSection={<ChevronDown size={14} />}><UserAvatar user={superAdmin} size={32} radius="xl" color="gray" variant="light" /><span className="admin-account-name">My account</span></Button>} />
+          </Group>
+        </header>
+        <div className="superadmin-content">{section !== "soon" && <div className="admin-heading-row"><div><Title order={1} className="admin-heading">{pageTitle}</Title><Text c="dimmed" size="sm">{pageSubtitles[section]}</Text></div></div>}{section === "soon" && <SuperAdminModulePage slug={soonSlug} />}{section === "dashboard" && <Stack gap="lg">{isLoading ? <LoadingState label="Loading dashboard" /> : isError ? <ErrorAlert title="Dashboard could not load" onRetry={refetch} /> : <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="md">{metrics.map(([key, label]) => <Paper key={key} withBorder radius="md" p="lg"><Text size="sm" c="dimmed">{label}</Text><Title order={2} mt="xs">{data?.[key] ?? 0}</Title></Paper>)}</SimpleGrid>}<SystemHealthPanel /></Stack>}
           {section === "accounts" && <PlatformUsersPanel />}{section === "workspaces" && <PlatformWorkspacesPanel />}{section === "products" && <PlatformProductsPanel />}{section === "orders" && <PlatformOrdersPanel />}{section === "payments" && <PlatformPaymentsPanel />}{section === "reviews" && <PlatformReviewsPanel />}{section === "system" && <SystemHealthPanel />}
         </div>
       </main>
     </div>
     <NotificationDrawer open={notificationsOpen} handleClose={() => setNotificationsOpen(false)} signedIn query={notificationsQuery} />
-    <Drawer opened={mobileNavOpen} onClose={() => setMobileNavOpen(false)} title="Super admin menu" size="280px"><div style={{ background: "#17171d", minHeight: "calc(100vh - 60px)", padding: 12 }}><Stack gap="xs">{navigation(() => setMobileNavOpen(false))}</Stack></div></Drawer>
+    <Drawer opened={mobileNavOpen} onClose={() => setMobileNavOpen(false)} title="Super admin menu" size="288px" classNames={{ content: "sa-noscrollbar", body: "sa-noscrollbar" }} styles={{ content: { background: colorScheme === "dark" ? "#ffffff" : "#0a0d12" }, header: { background: colorScheme === "dark" ? "#ffffff" : "#0a0d12", color: colorScheme === "dark" ? "#1e293b" : "#fff" }, title: { fontWeight: 600 }, close: { color: colorScheme === "dark" ? "#1e293b" : "#fff" }, body: { padding: "0 12px 16px" } }}><div className={`nv ${colorScheme === "dark" ? "nv-white" : "nv-black"}`}><SuperAdminSidebarNav onNavigate={() => setMobileNavOpen(false)} onSignOut={signOut} signingOut={isSigningOut} /></div></Drawer>
   </>;
 }
 

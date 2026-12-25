@@ -23,7 +23,7 @@ const ChatMessage = ({ message }) => {
         p="sm"
         radius="lg"
         maw="80%"
-        bg={isAssistant ? "gray.1" : "blue.6"}
+        bg={isAssistant ? "gray.1" : "sky.6"}
       >
         <Text
           size="sm"
@@ -36,7 +36,7 @@ const ChatMessage = ({ message }) => {
       </Paper>
 
       {!isAssistant && (
-        <Avatar color="blue" radius="xl">
+        <Avatar color="sky" radius="xl">
           <User size={20} />
         </Avatar>
       )}

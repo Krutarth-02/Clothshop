@@ -34,7 +34,7 @@ const ChatInput = ({ value, onChange, onSend, loading }) => {
       <ActionIcon
         size={42}
         radius="lg"
-        color="blue"
+        color="sky"
         variant="filled"
         onClick={handleSubmit}
         loading={loading}

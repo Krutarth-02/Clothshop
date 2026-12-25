@@ -22,13 +22,14 @@ const {
   updateMyRiderProfile,
 } = require("../controllers/deliveryBoyController");
 
+const { requireFeature } = require("../middlewares/subscription.middleware");
 const router = express.Router();
 const protect = [authMiddleware, resolveDeliveryWorkspace];
 
 // Admin routes
-router.post("/", protect, authorizeDeliveryAdmin, createDeliveryBoy);
+router.post("/", protect, authorizeDeliveryAdmin, requireFeature("ownDelivery"), createDeliveryBoy);
 
-router.get("/", protect, authorizeDeliveryAdmin, getAllDeliveryBoys);
+router.get("/", protect, authorizeDeliveryAdmin, requireFeature("basicDelivery"), getAllDeliveryBoys);
 
 // Rider self-service (must stay above "/:id")
 router.get("/me", protect, authorizeDeliveryBoy, getAuthenticatedDeliveryBoy, getMyRiderProfile);
@@ -36,11 +37,11 @@ router.put("/me", protect, authorizeDeliveryBoy, getAuthenticatedDeliveryBoy, up
 
 router.patch("/me/availability", protect, authorizeDeliveryBoy, getAuthenticatedDeliveryBoy, (req, _res, next) => { req.params.id = String(req.deliveryBoy._id); next(); }, updateRiderAvailability);
 
-router.get("/:id", protect, authorizeDeliveryAdmin, getSingleDeliveryBoy);
+router.get("/:id", protect, authorizeDeliveryAdmin, requireFeature("basicDelivery"), getSingleDeliveryBoy);
 
-router.put("/:id", protect, authorizeDeliveryAdmin, updateDeliveryBoy);
+router.put("/:id", protect, authorizeDeliveryAdmin, requireFeature("ownDelivery"), updateDeliveryBoy);
 
-router.delete("/:id", protect, authorizeDeliveryAdmin, deleteDeliveryBoy);
+router.delete("/:id", protect, authorizeDeliveryAdmin, requireFeature("ownDelivery"), deleteDeliveryBoy);
 
 router.patch(
   "/:id/availability",

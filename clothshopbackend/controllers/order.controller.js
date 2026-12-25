@@ -7,6 +7,7 @@ const Product = require("../models/Product");
 const Workspace = require("../models/Workspace");
 const Payment = require("../models/Payment");
 const createNotification = require("../services/notificationService");
+const { queueWhatsAppOrderMessage } = require("../services/whatsappOrder.service");
 const { addOrderJob } = require("../queues/orderQueue");
 const { indexProduct } = require("../services/elasticsearchService");
 const { clearProductSearchCache } = require("../services/redisService");
@@ -23,7 +24,7 @@ const returnOrderStock = async (order) => {
   await restoreReservedStock(order.items.map((item) => ({ productId: item.product, quantity: item.quantity })));
 };
 
-const notifyOrderCreated = async (order, buyer, workspace) => {
+const notifyOrderCreated = async (order, buyer, workspace, whatsappOptIn) => {
   const customerName = order.shippingAddress?.fullName || "A customer";
   const notifications = [
     { recipient: workspace.owner, actor: buyer, title: "New order received", message: `${customerName} placed order ${order.orderNumber} for ${formatOrderAmount(order.totalAmount)}.`, link: "/admin/orders" },
@@ -36,6 +37,7 @@ const notifyOrderCreated = async (order, buyer, workspace) => {
       console.error("Order notification could not be saved:", error.message);
     }
   }));
+  await queueWhatsAppOrderMessage(order, buyer, whatsappOptIn);
 };
 
 const formatOrderAmount = (amount) => `₹${Number(amount || 0).toLocaleString("en-IN")}`;
@@ -234,7 +236,7 @@ const createOrder = async (req, res) => {
 
     await cart.save();
 
-    await Promise.all([refreshProductSearch(reservedProducts), notifyOrderCreated(order, req.user._id, workspace)]);
+    await Promise.all([refreshProductSearch(reservedProducts), notifyOrderCreated(order, req.user._id, workspace, req.body?.whatsappOptIn)]);
     addOrderJob({ orderId: order._id.toString() }).catch((error) => console.error("Order job enqueue failed:", error.message));
 
     res.status(201).json({
@@ -313,7 +315,7 @@ const createBuyNowOrder = async (req, res) => {
     createdOrder = order;
     const payment = await Payment.create({ order: order._id, user: req.user._id, workspace: workspace._id, amount: subtotal, paymentMethod: isStripe ? "STRIPE" : "COD", paymentStatus: "pending" });
     createdPayment = payment;
-    await Promise.all([refreshProductSearch([reservedProduct]), notifyOrderCreated(order, req.user._id, workspace)]);
+    await Promise.all([refreshProductSearch([reservedProduct]), notifyOrderCreated(order, req.user._id, workspace, req.body?.whatsappOptIn)]);
     addOrderJob({ orderId: order._id.toString() }).catch((error) => console.error("Order job enqueue failed:", error.message));
     return res.status(201).json({ success: true, message: "Order created successfully", data: { order, payment } });
   } catch (error) {

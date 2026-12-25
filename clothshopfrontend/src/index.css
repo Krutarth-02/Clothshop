@@ -5,21 +5,14 @@
    user-select: none;
 }
 
-/* Notification bell: shake + blinking badge when a new notification arrives (see hooks/useBellRing). */
-@keyframes bell-ring-shake {
-  0%, 100% { transform: rotate(0); }
-  10%, 30%, 50%, 70% { transform: rotate(16deg); }
-  20%, 40%, 60%, 80% { transform: rotate(-16deg); }
-  90% { transform: rotate(0); }
-}
+/* Notification bell: the unread badge blinks when a new notification arrives (see hooks/useBellRing). */
 @keyframes badge-blink-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: .25; transform: scale(1.35); }
 }
-.bell-ring { display: inline-flex; transform-origin: 50% 8%; animation: bell-ring-shake 1.2s ease-in-out 3; }
 .badge-blink { animation: badge-blink-pulse .7s ease-in-out 8; }
 @media (prefers-reduced-motion: reduce) {
-  .bell-ring, .badge-blink { animation: none; }
+  .badge-blink { animation: none; }
 }
 
 /* Unread dot on a Mantine <Indicator>: pulse with opacity + glow only (its transform positions the dot). */
@@ -29,3 +22,8 @@
 }
 .badge-blink-dot { animation: badge-blink-dot .8s ease-in-out 8; }
 @media (prefers-reduced-motion: reduce) { .badge-blink-dot { animation: none; } }
+
+/* Telegram-style theme switch (see utils/themeTransition.js): the new theme is revealed by a growing circle. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }

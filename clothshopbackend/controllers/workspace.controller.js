@@ -1,4 +1,5 @@
 const Workspace = require("../models/Workspace");
+const { withSubscription } = require("../services/subscriptionService");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 
@@ -39,11 +40,13 @@ const createWorkspace = async (req, res) => {
       description,
       logo,
       owner: req.user._id,
+      // Every new store starts on the Free plan.
+      subscription: { plan: "free", startedAt: new Date() },
     });
 
     res.status(201).json({
       success: true,
-      workspace,
+      workspace: withSubscription(workspace),
     });
   } catch (error) {
     res.status(500).json({
@@ -61,7 +64,7 @@ const getMyWorkspaces = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      workspaces,
+      workspaces: workspaces.map(withSubscription),
     });
   } catch (error) {
     res.status(500).json({
@@ -106,7 +109,7 @@ const updateWorkspace = async (req, res) => {
     await workspace.save();
     if (uploadedFilename && previousLogo !== workspace.logo) await removePreviousLocalLogo(previousLogo);
 
-    return res.status(200).json({ success: true, workspace });
+    return res.status(200).json({ success: true, workspace: withSubscription(workspace) });
   } catch (error) {
     await removeUploadedFile(uploadedFilename);
     return res.status(500).json({ message: error.message });

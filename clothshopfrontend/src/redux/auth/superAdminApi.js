@@ -39,6 +39,9 @@ export const superAdminApi = api.injectEndpoints({
       query: ({ workspaceId, status }) => ({ url: `/superadmin/workspaces/${encodeURIComponent(workspaceId)}/status`, method: "PATCH", body: { status } }),
       onQueryStarted: (arg, lifecycleApi) => handleSuperAdminCacheUpdate("workspace", arg, lifecycleApi),
     }),
+    updatePlatformWorkspaceSubscription: builder.mutation({
+      query: ({ workspaceId, ...body }) => ({ url: `/superadmin/workspaces/${encodeURIComponent(workspaceId)}/subscription`, method: "PATCH", body }),
+    }),
     getPlatformProducts: builder.query({
       query: ({ page = 1, limit = 20, status = "" } = {}) => ({ url: "/superadmin/products", params: queryParams({ page, limit, status }) }),
     }),
@@ -75,6 +78,7 @@ export const {
   useUpdatePlatformUserRoleMutation,
   useGetPlatformWorkspacesQuery,
   useUpdatePlatformWorkspaceStatusMutation,
+  useUpdatePlatformWorkspaceSubscriptionMutation,
   useGetPlatformProductsQuery,
   useUpdatePlatformProductStatusMutation,
   useGetPlatformOrdersQuery,

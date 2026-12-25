@@ -16,7 +16,7 @@ const DeliveryBoySidebar = ({ open, onNavigate, onSignOut, signingOut, riderName
     </Link>
   );
   return (
-    <aside className={`admin-sidebar${open ? " is-open" : ""}`}>
+    <aside className={`admin-sidebar nv${open ? " is-open" : ""}`}>
       <Link to="/delivery-boy/dashboard" className="admin-brand" onClick={onNavigate}>
         <span className="admin-brand-mark"><Bike size={19} /></span>
         <span className="admin-brand-copy"><strong>Delivery Partner</strong><small>Rider Panel</small></span>

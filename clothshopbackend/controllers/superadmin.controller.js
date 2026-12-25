@@ -1,3 +1,6 @@
+const { PLAN_IDS } = require("../config/plans");
+const { withSubscription } = require("../services/subscriptionService");
+const createNotification = require("../services/notificationService");
 const User = require("../models/User");
 const Workspace = require("../models/Workspace");
 const Product = require("../models/Product");
@@ -112,7 +115,7 @@ const getAllWorkspaces = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      data: workspaces,
+      data: workspaces.map(withSubscription),
       pagination: {
         total,
         page,
@@ -173,6 +176,60 @@ const getWorkspaceDetails = async (req, res) => {
 };
 
 // ======================================
+// ======================================
+// SWITCH A WORKSPACE'S SUBSCRIPTION PLAN
+// ======================================
+
+const updateWorkspaceSubscription = async (req, res) => {
+  try {
+    const { plan, expiresAt, durationDays, billingCycle } = req.body;
+    const fail = (message) => res.status(400).json({ success: false, message });
+
+    if (!PLAN_IDS.includes(plan)) return fail("Choose a valid plan.");
+    if (billingCycle !== undefined && billingCycle !== null && !["monthly", "yearly"].includes(billingCycle)) return fail("Billing cycle must be monthly or yearly.");
+
+    // expiresAt: a date, or null/empty for "no expiry". durationDays is a shortcut for "from today".
+    let expiry = null;
+    if (expiresAt !== undefined && expiresAt !== null && expiresAt !== "") {
+      expiry = new Date(expiresAt);
+      if (Number.isNaN(expiry.getTime())) return fail("Expiry date is not valid.");
+    } else if (durationDays !== undefined && durationDays !== null && durationDays !== "") {
+      const days = Number(durationDays);
+      if (!Number.isInteger(days) || days < 1 || days > 3650) return fail("Duration must be between 1 and 3650 days.");
+      expiry = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    }
+
+    const workspace = await Workspace.findById(req.params.workspaceId);
+    if (!workspace) return res.status(404).json({ success: false, message: "Workspace not found" });
+
+    workspace.set("subscription", {
+      plan,
+      billingCycle: billingCycle || undefined,
+      startedAt: new Date(),
+      expiresAt: expiry || undefined,
+      updatedBy: req.user._id,
+    });
+    await workspace.save();
+
+    const resolved = withSubscription(workspace).subscription;
+    createNotification({
+      recipient: workspace.owner,
+      actor: req.user._id,
+      workspace: workspace._id,
+      type: "workspace",
+      title: "Your plan was updated",
+      message: resolved.status === "expired"
+        ? `Your ${resolved.planName} plan has expired.`
+        : `Your store is now on the ${resolved.planName} plan${resolved.expiresAt ? ` until ${resolved.expiresAt.toLocaleDateString("en-IN")}` : ""}.`,
+      data: { link: "/admin/m/billing-current-plan" },
+    }).catch((error) => console.error("Plan notification failed:", error.message));
+
+    return res.status(200).json({ success: true, message: `Plan set to ${resolved.planName}.`, data: withSubscription(workspace) });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // 4. SUSPEND / ACTIVATE WORKSPACE
 // ======================================
 
@@ -313,6 +370,7 @@ module.exports = {
   getAllWorkspaces,
   getWorkspaceDetails,
   updateWorkspaceStatus,
+  updateWorkspaceSubscription,
   getAllProducts,
   updateProductStatus,
 };

@@ -12,6 +12,7 @@ import { useGetNotificationsQuery } from "../redux/auth/notificationApi";
 import NotificationDrawer from "../components/layout/NotificationDrawer";
 import adminDashboardStyles from "../pages/Admin/adminDashboardStyles";
 import adminTheme from "../pages/Admin/adminTheme";
+import portalTheme from "../pages/Admin/portalTheme";
 import DeliveryBoySidebar from "../components/deliveryBoy/DeliveryBoySidebar";
 import DeliveryBoyHeader from "../components/deliveryBoy/DeliveryBoyHeader";
 
@@ -22,12 +23,12 @@ const shellStyles = `
 .admin-content{width:100%;box-sizing:border-box}
 .admin-topbar{justify-content:flex-start;gap:16px}
 .admin-top-actions{margin-left:auto}
-.admin-dashboard[data-theme="dark"]{--admin-ink:#f3f1f8;--admin-muted:#aaa8b4;--admin-line:#393742;background:#111116;color:var(--admin-ink)}
-.admin-dashboard[data-theme="dark"] .admin-sidebar,.admin-dashboard[data-theme="dark"] .admin-main{background:#1a1921;color:#f3f1f8;border-color:#34323d}
-.admin-dashboard[data-theme="dark"] .admin-brand,.admin-dashboard[data-theme="dark"] .admin-nav-link{color:#d1cfda}
-.admin-dashboard[data-theme="dark"] .admin-nav-link:hover{background:#292733;color:#fff}
-.admin-dashboard[data-theme="dark"] .admin-nav-link.active{background:#342a4c;color:#d8c7ff}
-.admin-dashboard[data-theme="dark"] .admin-panel,.admin-dashboard[data-theme="dark"] .admin-stat-card{background:#22212a;border-color:#393742}
+.admin-dashboard[data-theme="dark"]{--admin-ink:#e8f4fc;--admin-muted:#9bb9cf;--admin-line:#1f3f57;background:#07131d;color:var(--admin-ink)}
+.admin-dashboard[data-theme="dark"] .admin-sidebar,.admin-dashboard[data-theme="dark"] .admin-main{background:#0b1d2b;color:#e8f4fc;border-color:#1f3f57}
+.admin-dashboard[data-theme="dark"] .admin-brand,.admin-dashboard[data-theme="dark"] .admin-nav-link{color:#e0f2fe}
+.admin-dashboard[data-theme="dark"] .admin-nav-link:hover{background:#143049;color:#fff}
+.admin-dashboard[data-theme="dark"] .admin-nav-link.active{background:#123248;color:#e0f2fe}
+.admin-dashboard[data-theme="dark"] .admin-panel,.admin-dashboard[data-theme="dark"] .admin-stat-card{background:#22212a;border-color:#1f3f57}
 @media(max-width:820px){.admin-main{width:100%;margin-left:0}}
 `;
 
@@ -62,13 +63,13 @@ const DeliveryBoyLayout = ({ colorScheme = "light", toggleColorScheme = () => {}
 
   return (
     <div className="admin-dashboard" data-theme={colorScheme}>
-      <style>{adminDashboardStyles + shellStyles + adminTheme}</style>
+      <style>{adminDashboardStyles + shellStyles + adminTheme + portalTheme}</style>
       <DeliveryBoySidebar open={sidebarOpen} onNavigate={() => setSidebarOpen(false)} onSignOut={signOut} signingOut={signingOut} riderName={profile?.fullName} />
       <main className="admin-main">
         <header className="admin-topbar">
           <Button className="admin-mobile-menu" variant="subtle" color="dark" onClick={() => setSidebarOpen((value) => !value)} aria-label="Toggle menu"><Menu size={20} /></Button>
           <Text fw={600} size="sm">Delivery Dashboard</Text>
-          <DeliveryBoyHeader profile={profile} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} unreadCount={unreadCount} notificationsReady={notificationsQuery.isSuccess} onOpenNotifications={() => setNotificationsOpen(true)} />
+          <DeliveryBoyHeader profile={profile} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} unreadCount={unreadCount} notificationsReady={notificationsQuery.isSuccess} onOpenNotifications={() => setNotificationsOpen(true)} onSignOut={signOut} signingOut={signingOut} />
         </header>
         <div className="admin-content"><Outlet /></div>
       </main>
