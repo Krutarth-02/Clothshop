@@ -40,9 +40,9 @@ export default function Checkout() {
   const purchase = state?.purchase;
   const isBuyNow = Boolean(purchase?.productId);
   const { currentData: profileResponse, isLoading: profileLoading } = useGetProfileQuery();
-  // WhatsApp order updates: starts from what the customer chose last time, nothing is pre-ticked for new customers.
+  // WhatsApp order updates: ticked by default; the customer can untick it for this order.
   const [whatsappChoice, setWhatsappChoice] = useState(null);
-  const whatsappOptIn = whatsappChoice ?? Boolean(profileResponse?.data?.whatsappOptIn);
+  const whatsappOptIn = whatsappChoice ?? true;
   const { currentData: orderResponse, isLoading: ordersLoading } = useGetMyOrdersQuery({ page: 1, limit: 1 });
   const { currentData: cartResponse, isLoading: cartLoading, isError: cartError, refetch: refetchCart } = useGetCartQuery(undefined, { skip: isBuyNow });
   const { currentData: productResponse, isLoading: productLoading, isError: productError, refetch: refetchProduct } = useGetProductByIdQuery(
