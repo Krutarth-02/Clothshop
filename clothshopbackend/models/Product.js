@@ -34,6 +34,8 @@ const ProductSchema = new mongoose.Schema(
     image: {
       type: String,
     },
+    // All photos of the product; the first one is also kept in `image` (the cover).
+    images: { type: [{ type: String, trim: true }], default: [] },
     // Actual photos of this product in each available colour.
     colorImages: {
       type: [

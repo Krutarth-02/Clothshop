@@ -12,6 +12,10 @@ export const aiApi = api.injectEndpoints({
     getAssistantAnalytics: builder.query({
       query: (workspaceId) => `/ai/analytics/${encodeURIComponent(workspaceId)}`,
     }),
+    // Drafts a product description for the Add product form. Nothing is saved until the admin saves the product.
+    writeProductDescription: builder.mutation({
+      query: ({ workspaceId, ...body }) => ({ url: `/ai/product-description/${encodeURIComponent(workspaceId)}`, method: "POST", body }),
+    }),
     chatWithAdminAssistant: builder.mutation({
       query: ({ workspaceId, ...body }) => ({
         url: `/ai/admin-assistant/${encodeURIComponent(workspaceId)}`,
@@ -33,4 +37,4 @@ export const aiApi = api.injectEndpoints({
   }),
 });
 
-export const { useGetAssistantAnalyticsQuery, useChatWithAssistantMutation, useChatWithAdminAssistantMutation, useGetAiConversationsQuery, useLazyGetAiConversationQuery, useDeleteAiConversationMutation } = aiApi;
+export const { useWriteProductDescriptionMutation, useGetAssistantAnalyticsQuery, useChatWithAssistantMutation, useChatWithAdminAssistantMutation, useGetAiConversationsQuery, useLazyGetAiConversationQuery, useDeleteAiConversationMutation } = aiApi;

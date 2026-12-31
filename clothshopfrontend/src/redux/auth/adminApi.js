@@ -29,6 +29,10 @@ export const adminApi = api.injectEndpoints({
     analyzeWorkspaceReviews: builder.mutation({
       query: (workspaceId) => ({ url: `/reviews/workspace/${encodeURIComponent(workspaceId)}/analyze`, method: "POST" }),
     }),
+    // Uploads several product photos at once. `body` is a FormData with the files in "images"; returns their URLs.
+    uploadProductImages: builder.mutation({
+      query: ({ workspaceId, body }) => ({ url: `/products/workspace/${encodeURIComponent(workspaceId)}/images`, method: "POST", body }),
+    }),
     getWorkspacePayments: builder.query({
       query: (workspaceId) => `/payments/workspace/${encodeURIComponent(workspaceId)}`,
     }),
@@ -46,6 +50,7 @@ export const {
   useUpdateOrderStatusMutation,
   useGetWorkspaceReviewsQuery,
   useAnalyzeWorkspaceReviewsMutation,
+  useUploadProductImagesMutation,
   useGetWorkspacePaymentsQuery,
   useGetPaymentStatsQuery,
 } = adminApi;
