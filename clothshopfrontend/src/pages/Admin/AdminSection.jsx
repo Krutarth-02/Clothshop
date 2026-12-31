@@ -1,14 +1,17 @@
 import { useMemo, useState } from "react";
 import { createElement } from "react";
 import { useFormik } from "formik";
-import { ActionIcon, Badge, Button, Group, Modal, NumberInput, Pagination, Paper, Select, SimpleGrid, Stack, Switch, Table, TagsInput, Text, TextInput, Textarea, Title } from "@mantine/core";
+import { ActionIcon, Badge, Button, Group, Modal, NumberInput, Pagination, Paper, Select, SimpleGrid, Stack, Switch, Table, TagsInput, Text, TextInput, Textarea, Title, Tooltip } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { CircleDollarSign, Package, Pencil, Plus, Star, Tags, Trash2, Users, Warehouse } from "lucide-react";
+import { ArrowUpRight, CircleDollarSign, Heart, Package, Pencil, Plus, Sparkles, Star, Tags, Trash2, Users, Warehouse } from "lucide-react";
+import { useWriteProductDescriptionMutation } from "../../redux/auth/aiApi";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import ErrorAlert from "../../components/common/ErrorAlert";
 import LoadingState from "../../components/common/Loader";
 import ProductsView from "./ProductsView";
+import { ColorPicker, SizePicker } from "./ProductVariantPickers";
+import ProductImageDropzone from "./ProductImageDropzone";
 import CategoriesView from "./CategoriesView";
 import OrdersView from "./OrdersView";
 import PageShell from "./PageShell";
@@ -32,6 +35,44 @@ const orderStatuses = ["confirmed", "processing", "shipped", "delivered", "cance
 const productCategories = ["Men", "Women", "Boys", "Girls", "Baby", "Electronics"];
 const emptyProducts = [];
 const emptyRows = [];
+
+const PREVIEW_CSS = ".pp-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px;align-items:start}.pp-side{position:sticky;top:0}.pp-card{border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;background:#fff;text-align:left}.pp-img{position:relative;aspect-ratio:4/5;background:#e6e3dc;display:flex;align-items:center;justify-content:center;color:#9ca3af;overflow:hidden}.pp-img img{width:100%;height:100%;object-fit:cover;transition:transform .4s ease}.pp-heart{position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;color:#111}.pp-tag{position:absolute;top:12px;left:12px;background:#fff;font-size:12px;padding:4px 10px}.pp-quick{position:absolute;bottom:12px;right:12px;background:#fff;color:#111;font-size:12px;padding:5px 10px;display:inline-flex;align-items:center;gap:4px}.pp-body{padding:11px;display:flex;flex-direction:column;gap:4px}@media (max-width:860px){.pp-layout{grid-template-columns:1fr}.pp-side{display:none}}";
+
+// Live preview of the product card exactly as shoppers see it in the store (same layout as the storefront ProductCard),
+// plus the extra details shown on the product page. Reads the form values as they are typed.
+function ProductPreview({ values }) {
+  const [broken, setBroken] = useState("");
+  const [hovered, setHovered] = useState(false);
+  const image = String(values.image || "").trim();
+  const colors = [].concat(values.color || []);
+  const sizes = [].concat(values.size || []);
+  const stock = Number(values.stock) || 0;
+  return <aside className="pp-side">
+    <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={8} style={{ letterSpacing: ".08em" }}>Store preview</Text>
+    <div className="pp-card" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
+      <div className="pp-img">
+        {image && broken !== image ? <img src={image} alt="" onError={() => setBroken(image)} style={{ transform: hovered ? "scale(1.04)" : "scale(1)" }} /> : <Package size={40} strokeWidth={1.3} />}
+        <span className="pp-heart"><Heart size={15} /></span>
+        {stock <= 0 && <span className="pp-tag">Unavailable</span>}
+        <span className="pp-quick">Quick look <ArrowUpRight size={12} /></span>
+      </div>
+      <div className="pp-body">
+        <Text size="xs" c="dimmed" lineClamp={1}>{values.category || "The collection"}</Text>
+        <Group justify="space-between" gap={12} align="flex-start" wrap="nowrap">
+          <Text fw={500} size="sm" lineClamp={2} mih={40} style={{ flex: 1, minWidth: 0 }} c={values.name ? undefined : "dimmed"}>{values.name || "Product name"}</Text>
+          <Text size="sm" style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{formatPrice(Number(values.price) || 0)}</Text>
+        </Group>
+      </div>
+    </div>
+    <Text size="xs" fw={700} c="dimmed" tt="uppercase" mt="md" mb={6} style={{ letterSpacing: ".08em" }}>On the product page</Text>
+    <Stack gap={6}>
+      <Text size="sm" c="dimmed" lineClamp={4}>{values.description || "Your description will appear here."}</Text>
+      {colors.length > 0 && <Group gap={4}>{colors.slice(0, 6).map((color) => <Badge key={color} variant="light" color="gray" size="sm">{color}</Badge>)}</Group>}
+      {sizes.length > 0 && <Group gap={4}>{sizes.slice(0, 8).map((size) => <Badge key={size} variant="outline" color="dark" size="sm" radius="sm">{size}</Badge>)}</Group>}
+      <Badge variant="light" color={stock > 0 ? "green" : "red"} size="sm" w="fit-content">{stock > 0 ? `${stock} in stock` : "Out of stock"}</Badge>
+    </Stack>
+  </aside>;
+}
 
 export default function AdminSection({ section, workspace }) {
   const navigate = useNavigate();
@@ -63,6 +104,15 @@ export default function AdminSection({ section, workspace }) {
   const ridersQuery = useGetDeliveryBoysQuery({ workspaceId: workspace?._id, status: "active", limit: 100 }, { skip: !workspace?._id || section !== "orders" });
   const [assignDelivery, assignState] = useAssignDeliveryMutation();
   const [createProduct, createState] = useCreateWorkspaceProductMutation();
+  const [writeDescription, writeState] = useWriteProductDescriptionMutation();
+  const writeWithAi = () => {
+    const { name, category, color, size, description } = formik.values;
+    if (String(name).trim().length < 2) { toast.error("Enter the product name first so the AI knows what to write about."); return; }
+    writeDescription({ workspaceId: workspace._id, name, category, color: [].concat(color || []).join(", "), sizes: [].concat(size || []).join(", "), description })
+      .unwrap()
+      .then((result) => { formik.setFieldValue("description", result.data.description); toast.success("Description written. You can edit it before saving."); })
+      .catch((error) => toast.error(error?.data?.message || "The AI could not write a description."));
+  };
   const [updateProduct, updateState] = useUpdateWorkspaceProductMutation();
   const [deleteProduct] = useDeleteWorkspaceProductMutation();
   const [updateOrder, orderState] = useUpdateOrderStatusMutation();
@@ -109,7 +159,7 @@ export default function AdminSection({ section, workspace }) {
     enableReinitialize: true,
     initialValues: {
       name: editing?.name || "", description: editing?.description || "", price: editing?.price ?? "",
-      stock: editing?.stock ?? "", category: editing?.category?._id || editing?.category || "", image: editing?.image || editing?.images?.[0] || "",
+      stock: editing?.stock ?? "", category: editing?.category?._id || editing?.category || "", images: Array.isArray(editing?.images) && editing.images.length ? editing.images : editing?.image ? [editing.image] : [],
       color: Array.isArray(editing?.color) ? editing.color : [], size: Array.isArray(editing?.size) ? editing.size : [],
     },
     validate: (values) => {
@@ -119,11 +169,10 @@ export default function AdminSection({ section, workspace }) {
       if (!values.category.trim()) errors.category = "Category is required.";
       if (values.price === "" || !Number.isFinite(Number(values.price)) || Number(values.price) < 0) errors.price = "Enter a valid price.";
       if (values.stock === "" || !Number.isInteger(Number(values.stock)) || Number(values.stock) < 0) errors.stock = "Enter a whole number of units.";
-      if (values.image && !/^https?:\/\//i.test(values.image)) errors.image = "Enter a valid image URL.";
       return errors;
     },
     onSubmit: async (values, actions) => {
-      const body = { name: values.name.trim(), description: values.description.trim(), price: Number(values.price), stock: Number(values.stock), category: values.category.trim(), image: values.image.trim(), color: values.color, size: values.size };
+      const body = { name: values.name.trim(), description: values.description.trim(), price: Number(values.price), stock: Number(values.stock), category: values.category.trim(), images: values.images, image: values.images[0] || "", color: values.color, size: values.size };
       try {
         if (editing) await updateProduct({ workspaceId: workspace._id, productId: editing._id, ...body }).unwrap();
         else await createProduct({ workspaceId: workspace._id, ...body }).unwrap();
@@ -220,16 +269,21 @@ export default function AdminSection({ section, workspace }) {
       {section === "reviews" && <PageShell {...shell}><ReviewsTable reviews={reviews} /></PageShell>}
       {section === "payments" && <PageShell {...shell}><PaymentsPanel payments={payments} /></PageShell>}
     </>}
-    <Modal opened={modalOpen || wantsNew} onClose={() => { modal.close(); clearNew(); setEditing(null); formik.resetForm(); }} title={editing ? "Edit product" : "Add product"} centered radius="lg"><form onSubmit={formik.handleSubmit}><Stack>
+    <Modal opened={modalOpen || wantsNew} onClose={() => { modal.close(); clearNew(); setEditing(null); formik.resetForm(); }} title={editing ? "Edit product" : "Add product"} centered radius="lg" size={1020}><div className="pp-layout"><style>{PREVIEW_CSS}</style><form onSubmit={formik.handleSubmit} style={{ minWidth: 0 }}><Stack>
       <TextInput label="Product name" required maxLength={160} {...formik.getFieldProps("name")} error={formik.touched.name && formik.errors.name} />
-      <Textarea label="Description" required maxLength={5000} autosize minRows={3} {...formik.getFieldProps("description")} error={formik.touched.description && formik.errors.description} />
+      <div className="ai-desc-field">
+        <style>{".ai-desc-field .ai-desc-btn{color:#6b7280;transition:color .2s,background .2s,box-shadow .2s,transform .2s;animation:ai-desc-blink 1.6s ease-in-out infinite}@keyframes ai-desc-blink{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(17,17,17,.28)}50%{opacity:.35;box-shadow:0 0 0 6px rgba(17,17,17,0)}}.ai-desc-field:hover .ai-desc-btn,.ai-desc-field:focus-within .ai-desc-btn{color:#fff;background:#111;box-shadow:0 0 0 4px rgba(17,17,17,.12);animation:none;opacity:1}.ai-desc-field .ai-desc-btn:hover{transform:scale(1.12)}@keyframes ai-desc-pop{40%{transform:scale(1.25) rotate(-12deg)}}@media (prefers-reduced-motion:reduce){.ai-desc-field .ai-desc-btn{animation:none!important}}"}</style>
+        <Textarea label="Description" required maxLength={5000} autosize minRows={3} placeholder="Write your own description, or let the AI write one" {...formik.getFieldProps("description")} error={formik.touched.description && formik.errors.description} />
+        <Group justify="flex-end"><Tooltip label={formik.values.description.trim() ? "Rewrite with AI" : "Write with AI"} withArrow><ActionIcon className="ai-desc-btn" variant="subtle" color="gray" size="sm" mt={4} loading={writeState.isLoading} onClick={writeWithAi} aria-label="Write description with AI"><Sparkles size={15} /></ActionIcon></Tooltip></Group>
+      </div>
       <SimpleGrid cols={2}><NumberInput label="Price" min={0} decimalScale={2} required value={formik.values.price} onChange={(value) => formik.setFieldValue("price", value)} error={formik.touched.price && formik.errors.price} /><NumberInput label="Stock" min={0} allowDecimal={false} required value={formik.values.stock} onChange={(value) => formik.setFieldValue("stock", value)} error={formik.touched.stock && formik.errors.stock} /></SimpleGrid>
       <Select label="Category" description="Choose the department this product belongs to." required searchable data={[...new Set([...productCategories, ...categories.filter((category) => category.isActive).map((category) => category.name)])].map((name) => ({ value: name, label: name }))} value={formik.values.category || null} onChange={(value) => formik.setFieldValue("category", value || "")} error={formik.touched.category && formik.errors.category} />
-      <SimpleGrid cols={{ base: 1, sm: 2 }}><TagsInput label="Colors" placeholder="Type a color and press Enter" value={formik.values.color} onChange={(value) => formik.setFieldValue("color", value)} description="Add all available colors." /><TagsInput label="Sizes" placeholder="Type a size and press Enter" value={formik.values.size} onChange={(value) => formik.setFieldValue("size", value)} description="Add available sizes, e.g. S, M, L, XL." /></SimpleGrid>
-      <TextInput label="Image URL" type="url" {...formik.getFieldProps("image")} error={formik.touched.image && formik.errors.image} />
+      <ColorPicker value={formik.values.color} onChange={(value) => formik.setFieldValue("color", value)} />
+      <SizePicker value={formik.values.size} onChange={(value) => formik.setFieldValue("size", value)} />
+      <ProductImageDropzone workspaceId={workspace._id} images={formik.values.images} onChange={(images) => formik.setFieldValue("images", images)} />
       {formik.status && <ErrorAlert message={formik.status} />}
       <Button type="submit" color="dark" loading={createState.isLoading || updateState.isLoading || formik.isSubmitting}>{editing ? "Save changes" : "Create product"}</Button>
-    </Stack></form></Modal>
+    </Stack></form><ProductPreview values={{ ...formik.values, image: formik.values.images[0] || "" }} /></div></Modal>
     <Modal opened={Boolean(selectedOrder)} onClose={() => setSelectedOrder(null)} title={selectedOrder ? `Order ${selectedOrder.orderNumber}` : "Order details"} centered size="lg" radius="lg">
       {selectedOrder && <Stack gap="md"><Group justify="space-between"><Text c="dimmed" size="sm">{formatDate(selectedOrder.createdAt)}</Text><Badge color={selectedOrder.orderStatus === "cancelled" ? "red" : selectedOrder.orderStatus === "delivered" ? "teal" : "violet"}>{selectedOrder.orderStatus}</Badge></Group><Paper withBorder p="sm" radius="md"><Text fw={600}>{selectedOrder.shippingAddress?.fullName}</Text><Text size="sm" c="dimmed">{selectedOrder.shippingAddress?.phone}</Text><Text size="sm" mt="xs">{selectedOrder.shippingAddress?.addressLine}, {selectedOrder.shippingAddress?.city}, {selectedOrder.shippingAddress?.state} {selectedOrder.shippingAddress?.pincode}</Text></Paper><Table><Table.Thead><Table.Tr><Table.Th>Product</Table.Th><Table.Th>Qty</Table.Th><Table.Th>Price</Table.Th></Table.Tr></Table.Thead><Table.Tbody>{(selectedOrder.items || []).map((item, index) => <Table.Tr key={`${item.product}-${index}`}><Table.Td><Text size="sm">{item.productName}</Text>{(item.color || item.size) && <Text size="xs" c="dimmed">{[item.color, item.size].filter(Boolean).join(" · ")}</Text>}</Table.Td><Table.Td>{item.quantity}</Table.Td><Table.Td>{formatPrice(item.subtotal)}</Table.Td></Table.Tr>)}</Table.Tbody></Table><Group justify="space-between"><Text>Payment: {selectedOrder.paymentMethod} · {selectedOrder.paymentStatus}</Text><Text fw={700}>{formatPrice(selectedOrder.totalAmount)}</Text></Group></Stack>}
     </Modal>

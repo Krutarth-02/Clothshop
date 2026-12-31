@@ -64,7 +64,7 @@ export const adminNavGroups = [
   { id: "ai", label: "AI Management", icon: Sparkles, items: [
     { label: "AI Dashboard" },
     { label: "AI Shopping Assistant", to: "/admin/assistant" },
-    { label: "AI Product Recommendations" }, { label: "AI Smart Search" }, { label: "AI Description Generator" },
+    { label: "AI Product Recommendations" }, { label: "AI Smart Search" },
     { label: "AI Customer Support" }, { label: "AI Review Analysis" }, { label: "AI Settings" },
   ] },
   { id: "analytics", label: "Analytics & Reports", icon: BarChart3, items: [

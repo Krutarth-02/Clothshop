@@ -10,6 +10,48 @@ const { addProductJob } = require("../queues/productQueue");
 const { addAIJob } = require("../queues/aiQueue");
 
 const { clearProductSearchCache } = require("../services/redisService");
+const cloudinary = require("../config/cloudinary");
+const fsp = require("node:fs/promises");
+const path = require("node:path");
+const { randomUUID } = require("node:crypto");
+
+const MAX_PRODUCT_IMAGES = 10;
+// A list of image URLs (or one legacy "image" string) -> unique, trimmed, at most 10.
+const cleanImages = (images, single) => {
+  const list = Array.isArray(images) ? images : single ? [single] : [];
+  return [...new Set(list.map((value) => String(value || "").trim()).filter(Boolean))].slice(0, MAX_PRODUCT_IMAGES);
+};
+
+const hasCloudinary = () => Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET);
+const EXTENSIONS = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" };
+
+const storeImage = async (file, workspaceId, req) => {
+  if (hasCloudinary()) {
+    return new Promise((resolve, reject) => {
+      cloudinary.uploader.upload_stream({ folder: `clothshop/products/${workspaceId}`, resource_type: "image" }, (error, result) => (error ? reject(error) : resolve(result.secure_url))).end(file.buffer);
+    });
+  }
+  // No Cloudinary keys: keep the file on this server and return a full URL the storefront can load.
+  const directory = path.join(__dirname, "..", "public", "uploads");
+  await fsp.mkdir(directory, { recursive: true });
+  const name = `product-${randomUUID()}${EXTENSIONS[file.mimetype] || ".img"}`;
+  await fsp.writeFile(path.join(directory, name), file.buffer);
+  return `${req.protocol}://${req.get("host")}/uploads/${name}`;
+};
+
+// POST /api/products/workspace/:workspaceId/images — upload up to 10 photos at once; returns their URLs (nothing is attached to a product yet).
+const uploadProductImages = async (req, res) => {
+  try {
+    const files = req.files || [];
+    if (!files.length) return res.status(400).json({ success: false, message: "Choose at least one image." });
+    const results = await Promise.allSettled(files.map((file) => storeImage(file, String(req.workspace._id), req)));
+    const urls = results.filter((item) => item.status === "fulfilled").map((item) => item.value);
+    if (!urls.length) return res.status(502).json({ success: false, message: "The images could not be uploaded. Please try again." });
+    return res.status(201).json({ success: true, data: { urls, failed: files.length - urls.length } });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
 
 // Helper: Admin ke owned workspace IDs
 const getAdminWorkspaceIds = async (userId) => {
@@ -117,12 +159,8 @@ const createProduct = async (req, res) => {
             ),
           ]
         : [],
-      image:
-        typeof image === "string"
-          ? image.trim()
-          : Array.isArray(images)
-            ? String(images[0] || "").trim()
-            : "",
+      images: cleanImages(images, image),
+      image: cleanImages(images, image)[0] || "",
       isActive: true,
       workspace: workspaceData._id,
       createdBy: req.user._id,
@@ -463,8 +501,8 @@ const updateProduct = async (req, res) => {
       });
     }
     if (updates.images !== undefined) {
-      updates.image = String(updates.images[0] || "").trim();
-      delete updates.images;
+      updates.images = cleanImages(updates.images);
+      updates.image = updates.images[0] || "";
     }
 
     const product = await Product.findById(productId);
@@ -662,6 +700,7 @@ const updateProductStatus = async (req, res) => {
 };
 
 module.exports = {
+  uploadProductImages,
   createProduct,
   getAllProducts,
   getProductById,

@@ -2,8 +2,9 @@ const express = require("express");
 const rateLimit = require("express-rate-limit");
 const authMiddleware = require("../middlewares/auth.middleware");
 const authorizeRoles = require("../middlewares/role.middleware");
+const { requireFeature } = require("../middlewares/subscription.middleware");
 const checkWorkspaceAccess = require("../middlewares/workspace.middleware");
-const { chatWithAssistant, chatWithAdminAssistant } = require("../controllers/ai.controller");
+const { chatWithAssistant, chatWithAdminAssistant, writeProductDescription } = require("../controllers/ai.controller");
 const { listMyConversations, getConversation, deleteConversation, listAllConversations, getAssistantAnalytics } = require("../controllers/aiConversation.controller");
 
 const router = express.Router();
@@ -24,6 +25,16 @@ router.post(
   aiLimiter,
   checkWorkspaceAccess,
   chatWithAdminAssistant,
+);
+
+router.post(
+  "/product-description/:workspaceId",
+  authMiddleware,
+  authorizeRoles("admin", "superadmin"),
+  aiLimiter,
+  checkWorkspaceAccess,
+  requireFeature("aiDescription"),
+  writeProductDescription,
 );
 
 router.get("/analytics/:workspaceId", authMiddleware, authorizeRoles("admin", "superadmin"), checkWorkspaceAccess, getAssistantAnalytics);
