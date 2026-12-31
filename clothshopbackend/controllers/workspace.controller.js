@@ -14,15 +14,24 @@ const removePreviousLocalLogo = async (logo) => {
   await removeUploadedFile(logo.slice("/uploads/".length));
 };
 
+// How many workspaces an admin may own: the best "workspaces" limit among the plans
+// of the workspaces they already have (Free = 1, Growth = 2, Pro = 5, Business = 10).
+const workspaceAllowance = (workspaces) =>
+  Math.max(1, ...workspaces.map((item) => withSubscription(item).subscription.limits?.workspaces || 1));
+
 // Create workspace
 const createWorkspace = async (req, res) => {
   try {
-    const { name, slug, description, logo } = req.body;
+    const { name, slug, description, logo, language, country, currency } = req.body;
 
-    const ownedWorkspace = await Workspace.findOne({ owner: req.user._id });
-    if (ownedWorkspace) {
-      return res.status(409).json({
-        message: "Your admin account already has a workspace.",
+    const owned = await Workspace.find({ owner: req.user._id });
+    const allowed = workspaceAllowance(owned);
+    if (owned.length >= allowed) {
+      return res.status(403).json({
+        code: "WORKSPACE_LIMIT",
+        limit: allowed,
+        count: owned.length,
+        message: `Your plan includes ${allowed} workspace${allowed === 1 ? "" : "s"}. Upgrade your subscription to add another.`,
       });
     }
 
@@ -39,6 +48,9 @@ const createWorkspace = async (req, res) => {
       slug,
       description,
       logo,
+      language: typeof language === "string" ? language.slice(0, 10) : "",
+      country: typeof country === "string" ? country.slice(0, 2) : "",
+      currency: typeof currency === "string" ? currency.slice(0, 3) : "",
       owner: req.user._id,
       // Every new store starts on the Free plan.
       subscription: { plan: "free", startedAt: new Date() },
@@ -62,9 +74,12 @@ const getMyWorkspaces = async (req, res) => {
       owner: req.user._id,
     });
 
+    const allowed = workspaceAllowance(workspaces);
     res.status(200).json({
       success: true,
       workspaces: workspaces.map(withSubscription),
+      workspaceLimit: allowed,
+      canCreate: workspaces.length < allowed,
     });
   } catch (error) {
     res.status(500).json({
@@ -78,7 +93,7 @@ const updateWorkspace = async (req, res) => {
   const uploadedFilename = req.file?.filename;
   try {
     const workspace = req.workspace;
-    const { name, slug, description } = req.body;
+    const { name, slug, description, language, country, currency } = req.body;
 
     if (name !== undefined) {
       if (typeof name !== "string" || !name.trim()) {
@@ -103,6 +118,9 @@ const updateWorkspace = async (req, res) => {
     }
 
     if (description !== undefined) workspace.description = String(description).trim();
+    if (language !== undefined) workspace.language = String(language).trim().slice(0, 10);
+    if (country !== undefined) workspace.country = String(country).trim().slice(0, 2);
+    if (currency !== undefined) workspace.currency = String(currency).trim().slice(0, 3);
 
     const previousLogo = workspace.logo;
     if (uploadedFilename) workspace.logo = `/uploads/${uploadedFilename}`;

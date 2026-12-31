@@ -21,6 +21,7 @@ import { useChatWithAssistantMutation } from "../../redux/auth/aiApi";
 
 import ChatMessage from "./ChatMessage";
 import ChatInput from "./ChatInput";
+import AssistantHistory from "./AssistantHistory";
 
 const initialMessage = {
   role: "assistant",
@@ -32,6 +33,8 @@ const ShoppingAssistant = ({ onClose }) => {
   const [messages, setMessages] = useState([initialMessage]);
 
   const [input, setInput] = useState("");
+
+  const [conversationId, setConversationId] = useState(null);
 
   const viewport = useRef(null);
 
@@ -71,7 +74,10 @@ const ShoppingAssistant = ({ onClose }) => {
       const response = await chatWithAssistant({
         message,
         history,
+        conversationId,
       }).unwrap();
+
+      if (response.data.conversationId) setConversationId(response.data.conversationId);
 
       setMessages((previous) => [
         ...previous,
@@ -96,6 +102,13 @@ const ShoppingAssistant = ({ onClose }) => {
     if (isLoading) return;
 
     setMessages([initialMessage]);
+    setInput("");
+    setConversationId(null);
+  };
+
+  const openConversation = (conversation) => {
+    setMessages([initialMessage, ...(conversation.messages || []).flatMap((m) => (m.role ? [{ role: m.role, content: m.content, ...(m.products?.length ? { products: m.products } : {}) }] : [{ role: "user", content: m.you }, { role: "assistant", content: m.ai, ...(m.products?.length ? { products: m.products } : {}) }]))]);
+    setConversationId(conversation._id);
     setInput("");
   };
 
@@ -130,6 +143,8 @@ const ShoppingAssistant = ({ onClose }) => {
         </Group>
 
         <Group gap="xs">
+          <AssistantHistory assistant="shopping" activeId={conversationId} onOpen={openConversation} onDeleted={(id) => { if (id === conversationId) handleReset(); }} triggerProps={{ variant: "subtle", color: "white" }} />
+
           <ActionIcon
             variant="subtle"
             color="white"

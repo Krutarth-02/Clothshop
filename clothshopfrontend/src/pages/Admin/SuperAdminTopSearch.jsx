@@ -12,14 +12,14 @@ export const superAdminTopbarStyles = `
 .superadmin-shell .admin-top-actions{grid-column:3;justify-self:end;display:flex;align-items:center;flex-wrap:nowrap;gap:6px}
 .sa-search-popover{position:absolute;z-index:40;top:calc(100% + 8px);left:0;right:0;max-height:min(380px,70vh);overflow-y:auto;padding:6px;border:1px solid var(--kk-line);border-radius:12px;background:#fff;box-shadow:0 18px 40px -16px rgba(12,42,63,.35);scrollbar-width:none}
 .sa-search-popover::-webkit-scrollbar{display:none}
-.sa-search-label{padding:8px 10px 4px;color:#5b7a90;font-size:10px;font-weight:700;letter-spacing:.08em}
+.sa-search-label{padding:8px 10px 4px;color:#767676;font-size:10px;font-weight:700;letter-spacing:.08em}
 .sa-search-result{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:0;border-radius:8px;color:inherit;background:transparent;font:inherit;font-size:13px;text-align:left;cursor:pointer}
-.sa-search-result:hover,.sa-search-result[data-active="true"]{background:#e0f2fe;color:#0369a1}
-.sa-search-result small{color:#5b7a90;font-size:11px;white-space:nowrap}
-.sa-search-empty{padding:12px 10px;color:#5b7a90;font-size:12.5px}
-.superadmin-shell[data-theme="dark"] .sa-search-popover{background:#10283a;border-color:#1f3f57;box-shadow:0 18px 40px -16px #000a}
-.superadmin-shell[data-theme="dark"] .sa-search-result:hover,.superadmin-shell[data-theme="dark"] .sa-search-result[data-active="true"]{background:#123248;color:#bae6fd}
-.superadmin-shell[data-theme="dark"] .sa-search-result small,.superadmin-shell[data-theme="dark"] .sa-search-label{color:#9bb9cf}
+.sa-search-result:hover,.sa-search-result[data-active="true"]{background:#f1f1f1;color:#111111}
+.sa-search-result small{color:#767676;font-size:11px;white-space:nowrap}
+.sa-search-empty{padding:12px 10px;color:#767676;font-size:12.5px}
+.superadmin-shell[data-theme="dark"] .sa-search-popover{background:#252525;border-color:#3b3b3b;box-shadow:0 18px 40px -16px #000a}
+.superadmin-shell[data-theme="dark"] .sa-search-result:hover,.superadmin-shell[data-theme="dark"] .sa-search-result[data-active="true"]{background:#2d2d2d;color:#e0e0e0}
+.superadmin-shell[data-theme="dark"] .sa-search-result small,.superadmin-shell[data-theme="dark"] .sa-search-label{color:#b5b5b5}
 .superadmin-shell .admin-account-name{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:820px){
   .superadmin-shell .superadmin-topbar{display:flex;height:64px;margin:0 -16px 16px;padding:0 14px;gap:8px}

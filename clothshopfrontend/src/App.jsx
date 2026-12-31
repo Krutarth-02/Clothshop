@@ -31,6 +31,8 @@ const Contact = lazy(() => import("./pages/Contact/Contact"));
 const GuidancePage = lazy(() => import("./pages/Guidance/GuidancePage"));
 const AdminLogin = lazy(() => import("./pages/Admin/AdminLogin"));
 const AdminRegister = lazy(() => import("./pages/Admin/AdminRegister"));
+const WorkspaceOnboarding = lazy(() => import("./pages/Admin/WorkspaceOnboarding"));
+const TeamInvite = lazy(() => import("./pages/Admin/TeamInvite"));
 const AdminDashboard = lazy(() => import("./pages/Admin/AdminDashboard"));
 const AdminAccountSettings = lazy(() => import("./pages/Admin/AdminAccountSettings"));
 const AdminRoute = lazy(() => import("./routes/AdminRoute"));
@@ -55,6 +57,12 @@ function NotFound() {
     <Title order={1}>Page not found</Title>
     <Button component={Link} to="/" color="dark">Back to store</Button>
   </Stack></Container>;
+}
+
+// Old bookmarks like /admin/m/store-store-overview now live at /admin/store-store-overview.
+function LegacyModuleRedirect({ base }) {
+  const { slug } = useParams();
+  return <Navigate to={`${base}/${slug}`} replace />;
 }
 
 function LegacyWorkspaceRedirect() {
@@ -86,20 +94,22 @@ export default function App() {
       <Routes>
         <Route path="/delivery-boy/*" element={<RouteScreen component={DeliveryBoyRoutes} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
         <Route path="/admin/login" element={<RouteScreen component={AdminLogin} />} />
+        <Route path="/team/invite/:token" element={<RouteScreen component={TeamInvite} />} />
         <Route path="/admin/register" element={<RouteScreen component={AdminRegister} />} />
         <Route path="/superadmin/login" element={<RouteScreen component={SuperAdminLogin} />} />
         <Route element={<SuperAdminRoute />}>
           <Route path="/superadmin" element={<RouteScreen component={SuperAdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/superadmin/account" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} isSuperAdmin />} />
           <Route path="/superadmin/account/:section" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} isSuperAdmin />} />
-          <Route path="/superadmin/m/:slug" element={<RouteScreen component={SuperAdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
+          <Route path="/superadmin/m/:slug" element={<LegacyModuleRedirect base="/superadmin" />} />
           <Route path="/superadmin/:section" element={<RouteScreen component={SuperAdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
         </Route>
         <Route element={<AdminRoute />}>
+          <Route path="/admin/onboarding" element={<RouteScreen component={WorkspaceOnboarding} />} />
           <Route path="/admin" element={<RouteScreen component={AdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/account" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/account/:section" element={<RouteScreen component={AdminAccountSettings} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
-          <Route path="/admin/m/:slug" element={<RouteScreen component={AdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
+          <Route path="/admin/m/:slug" element={<LegacyModuleRedirect base="/admin" />} />
           <Route path="/admin/delivery/*" element={<RouteScreen component={AdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/:section" element={<RouteScreen component={AdminDashboard} colorScheme={colorScheme} toggleColorScheme={toggleColorScheme} />} />
           <Route path="/admin/workspaces/:workspaceId" element={<LegacyWorkspaceRedirect />} />

@@ -1,14 +1,25 @@
-import { BulkProductActions, InventoryReports, LowStockProducts, OutOfStock, ProductAttributes, ProductCollections, ProductImportExport, ProductVariants, StockAdjustments, StockHistory } from "./catalogModules";
+import { InventoryReports, LowStockProducts, OutOfStock, ProductAttributes, ProductCollections, ProductImportExport, ProductVariants, StockAdjustments, StockHistory } from "./catalogModules";
 import { Invoices, OrderAnalytics, OrderTimeline, ReadyForDispatch } from "./orderModules";
 import { CustomerAddresses, CustomerAnalytics, CustomerDetails, CustomerFeedback, CustomerPurchaseHistory, CustomerSegmentation } from "./customerModules";
 import { DeliveryReports, DeliveryRequests, FailedDeliveries, PickupManagement, ShipmentTracking } from "./deliveryModules";
 import { CodManagement, FinancialReports, PaymentMethods, RefundManagement } from "./financeModules";
 import { CustomerNotifications, ExportReports, InventoryAlerts, NotificationSettings, PaymentAlerts, ProductAnalytics, SystemNotifications } from "./insightModules";
 import { CreditTopups, CurrentPlan, PlanDetails, PricingPlans, WorkspaceLimits } from "./pricingModules";
-import { BusinessInformation, ContactSupport, Documentation, GeneralSettings, HelpCenter, RaiseTicket, StoreBranding, StoreOverview, StoreProfile } from "./storeModules";
+import { BusinessInformation, ContactSupport, Documentation, GeneralSettings, HelpCenter, StoreBranding, StoreOverview, StoreProfile } from "./storeModules";
+import { IntegrationsHub } from "./integrationsHub";
+import { AssistantSettings } from "./assistantSettingsModule";
+import { LanguageSettings } from "./languageModule";
+import { CurrencySettings } from "./currencyModule";
+import { AIDashboard, AIReviewAnalysis } from "./aiModules";
+import { AllStaff, TeamOverview } from "./teamModules";
 
 // slug = `${group id}-${slugified label}` (see adminNav.js). Anything not listed here shows the Coming soon page.
 export const adminModules = {
+  "integrations-integrations": IntegrationsHub,
+  "settings-language-settings": LanguageSettings,
+  "settings-currency-settings": CurrencySettings,
+  "team-team-overview": TeamOverview,
+  "team-all-staff": AllStaff,
   "store-store-overview": StoreOverview,
   "store-store-profile": StoreProfile,
   "store-store-branding": StoreBranding,
@@ -16,7 +27,6 @@ export const adminModules = {
   "products-product-variants": ProductVariants,
   "products-product-collections": ProductCollections,
   "products-product-import-export": ProductImportExport,
-  "products-bulk-product-actions": BulkProductActions,
   "inventory-low-stock-products": LowStockProducts,
   "inventory-out-of-stock": OutOfStock,
   "inventory-stock-adjustments": StockAdjustments,
@@ -27,7 +37,7 @@ export const adminModules = {
   "customers-customer-details": CustomerDetails,
   "customers-customer-addresses": CustomerAddresses,
   "customers-customer-purchase-history": CustomerPurchaseHistory,
-  "customers-customer-feedback": CustomerFeedback,
+  "support-customer-feedback": CustomerFeedback,
   "delivery-delivery-requests": DeliveryRequests,
   "delivery-pickup-management": PickupManagement,
   "delivery-shipment-tracking": ShipmentTracking,
@@ -48,8 +58,11 @@ export const adminModules = {
   "notifications-customer-notifications": CustomerNotifications,
   "notifications-system-notifications": SystemNotifications,
   "notifications-notification-settings": NotificationSettings,
-  "settings-business-information": BusinessInformation,
+  "store-business-information": BusinessInformation,
   "settings-general-settings": GeneralSettings,
+  "ai-ai-settings": AssistantSettings,
+  "ai-ai-dashboard": AIDashboard,
+  "ai-ai-review-analysis": AIReviewAnalysis,
   "billing-current-plan": CurrentPlan,
   "billing-plan-details": PlanDetails,
   "billing-upgrade-plan": PricingPlans,
@@ -58,5 +71,4 @@ export const adminModules = {
   "help-help-center": HelpCenter,
   "help-documentation": Documentation,
   "help-contact-support": ContactSupport,
-  "help-raise-a-ticket": RaiseTicket,
 };

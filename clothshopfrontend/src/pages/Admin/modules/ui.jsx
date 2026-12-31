@@ -4,10 +4,12 @@ import { ArrowDown, ArrowUp, Download, Search } from "lucide-react";
 import ErrorAlert from "../../../components/common/ErrorAlert";
 import LoadingState from "../../../components/common/Loader";
 import { downloadCsv, titleCase } from "./helpers";
+import { useT } from "../../../i18n/i18n";
 
 export function ModuleHeader({ eyebrow, title, subtitle, actions }) {
+  const t = useT();
   return <div className="admin-heading-row">
-    <div>{eyebrow && <Text className="admin-eyebrow">{eyebrow.toUpperCase()}</Text>}<Title order={1} className="admin-heading">{title}</Title>{subtitle && <Text c="dimmed" size="sm">{subtitle}</Text>}</div>
+    <div>{eyebrow && <Text className="admin-eyebrow">{t(eyebrow).toUpperCase()}</Text>}<Title order={1} className="admin-heading">{t(title)}</Title>{subtitle && <Text c="dimmed" size="sm">{t(subtitle)}</Text>}</div>
     {actions && <Group gap="sm">{actions}</Group>}
   </div>;
 }

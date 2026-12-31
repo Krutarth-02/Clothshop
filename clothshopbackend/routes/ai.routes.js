@@ -4,6 +4,7 @@ const authMiddleware = require("../middlewares/auth.middleware");
 const authorizeRoles = require("../middlewares/role.middleware");
 const checkWorkspaceAccess = require("../middlewares/workspace.middleware");
 const { chatWithAssistant, chatWithAdminAssistant } = require("../controllers/ai.controller");
+const { listMyConversations, getConversation, deleteConversation, listAllConversations, getAssistantAnalytics } = require("../controllers/aiConversation.controller");
 
 const router = express.Router();
 
@@ -24,5 +25,13 @@ router.post(
   checkWorkspaceAccess,
   chatWithAdminAssistant,
 );
+
+router.get("/analytics/:workspaceId", authMiddleware, authorizeRoles("admin", "superadmin"), checkWorkspaceAccess, getAssistantAnalytics);
+
+// Conversation history. "/conversations/all" must stay above "/conversations/:conversationId".
+router.get("/conversations", authMiddleware, listMyConversations);
+router.get("/conversations/all", authMiddleware, authorizeRoles("superadmin"), listAllConversations);
+router.get("/conversations/:conversationId", authMiddleware, getConversation);
+router.delete("/conversations/:conversationId", authMiddleware, deleteConversation);
 
 module.exports = router;

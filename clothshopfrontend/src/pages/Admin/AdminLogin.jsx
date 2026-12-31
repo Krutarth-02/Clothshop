@@ -36,7 +36,7 @@ export default function AdminLogin() {
       storeSessionHints(response.data);
       dispatch(api.util.resetApiState());
       toast.success("Signed in to the store workspace.");
-      navigate("/admin", { replace: true });
+      navigate("/admin/onboarding", { replace: true });
     } catch (requestError) {
       setError(requestError?.data?.message || "Unable to sign in. Check your details and try again.");
     }

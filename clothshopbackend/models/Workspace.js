@@ -26,6 +26,11 @@ const workspaceSchema = new mongoose.Schema(
       default: "",
     },
 
+    // Store preferences collected during onboarding.
+    language: { type: String, default: "", trim: true, maxlength: 10 },
+    country: { type: String, default: "", trim: true, maxlength: 2 },
+    currency: { type: String, default: "", trim: true, uppercase: true, maxlength: 3 },
+
     owner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

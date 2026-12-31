@@ -6,7 +6,7 @@ import {
 import { superAdminModules } from "./modules/superAdminModules";
 
 // Super admin sidebar. An item with `to` opens a page that exists today; an item without `to`
-// opens /superadmin/m/<slug>: a working module when registered in modules/superAdminModules.jsx, otherwise "Coming soon" (never invented data).
+// opens /superadmin/<slug>: a working module when registered in modules/superAdminModules.jsx, otherwise "Coming soon" (never invented data).
 const mainGroups = [
   { id: "users", label: "User Management", icon: Users, items: [{ label: "All Users", to: "/superadmin/accounts" }, { label: "Customers", to: "/superadmin/accounts" }, { label: "User Activity" }] },
   { id: "admins", label: "Admin Management", icon: UserCog, items: [{ label: "All Admins", to: "/superadmin/accounts" }, { label: "Verification" }, { label: "Permissions" }] },
@@ -47,7 +47,7 @@ const accountItems = [
 const slugify = (value) => value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const resolve = (item, scope) => {
   const slug = `${scope}-${slugify(item.label)}`;
-  return { ...item, slug, to: item.to || `/superadmin/m/${slug}`, soon: !item.to && !superAdminModules[slug] };
+  return { ...item, slug, to: item.to || `/superadmin/${slug}`, soon: !item.to && !superAdminModules[slug] };
 };
 
 export const dashboardItem = { label: "Dashboard", icon: LayoutDashboard, to: "/superadmin", slug: "dashboard" };

@@ -25,6 +25,10 @@ export const adminApi = api.injectEndpoints({
     getWorkspaceReviews: builder.query({
       query: (workspaceId) => `/reviews/workspace/${encodeURIComponent(workspaceId)}`,
     }),
+    // Sends up to 20 not-yet-scored reviews to OpenAI and saves the sentiment it returns.
+    analyzeWorkspaceReviews: builder.mutation({
+      query: (workspaceId) => ({ url: `/reviews/workspace/${encodeURIComponent(workspaceId)}/analyze`, method: "POST" }),
+    }),
     getWorkspacePayments: builder.query({
       query: (workspaceId) => `/payments/workspace/${encodeURIComponent(workspaceId)}`,
     }),
@@ -41,6 +45,7 @@ export const {
   useGetWorkspaceOrdersQuery,
   useUpdateOrderStatusMutation,
   useGetWorkspaceReviewsQuery,
+  useAnalyzeWorkspaceReviewsMutation,
   useGetWorkspacePaymentsQuery,
   useGetPaymentStatsQuery,
 } = adminApi;

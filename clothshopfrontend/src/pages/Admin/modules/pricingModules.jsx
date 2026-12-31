@@ -69,7 +69,7 @@ export function PricingPlans({ workspace, eyebrow = "Subscription & Billing", ti
         const isCurrent = Boolean(current && !current.legacy && current.plan === plan.id);
         const isActiveCurrent = isCurrent && current.status === "active";
         return (
-          <Paper key={plan.id} withBorder radius="lg" p="lg" className="admin-panel" style={{ display: "flex", flexDirection: "column", borderColor: popular ? "#0ea5e9" : undefined, borderWidth: popular ? 2 : undefined }}>
+          <Paper key={plan.id} withBorder radius="lg" p="lg" className="admin-panel" style={{ display: "flex", flexDirection: "column", borderColor: popular ? "#2b2b2b" : undefined, borderWidth: popular ? 2 : undefined }}>
             <Group justify="space-between" mb={4}><Text fw={700} size="lg">{plan.name}</Text>{isCurrent ? <Badge color={current.status === "active" ? "teal" : "red"} size="sm">{current.status === "active" ? "Current plan" : "Expired"}</Badge> : plan.badge && <Badge variant={popular ? "filled" : "light"} color="sky" size="sm">{plan.badge}</Badge>}</Group>
             <Group gap={6} align="baseline"><Text fw={800} fz={32} lh={1.1} style={{ letterSpacing: "-.03em" }}>{inr(price.perMonth)}</Text><Text size="sm" c="dimmed">{price.free ? "free forever" : "/ month equivalent"}</Text></Group>
             <Text size="xs" c="dimmed" mb="md">{price.billed}</Text>
@@ -172,7 +172,7 @@ export function CurrentPlan({ workspace }) {
       {sub.limits ? <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }} spacing="md">{limitRows.map(([key, label]) => <div key={key}><Text size="xs" c="dimmed">{label}</Text><Text fw={700}>{formatLimit(key, sub.limits[key])}</Text></div>)}</SimpleGrid> : <Text size="sm" c="dimmed">No limits apply while the store is locked.</Text>}
     </Panel>
     {locked.length > 0 && <Panel title="Locked on your plan" subtitle="Upgrade to unlock these."><Group gap="xs">{locked.map(([key, info]) => <Badge key={key} variant="light" color="gray" size="lg" leftSection={<Lock size={12} />}>{info.label} · {info.plan}+</Badge>)}</Group></Panel>}
-    <Group mb="md"><Button component={Link} to="/admin/m/billing-upgrade-plan">{expired ? "Renew or choose a plan" : "See plans"}</Button><Button component={Link} to="/admin/m/billing-workspace-limits" variant="default">Check my usage</Button></Group>
+    <Group mb="md"><Button component={Link} to="/admin/billing-upgrade-plan">{expired ? "Renew or choose a plan" : "See plans"}</Button><Button component={Link} to="/admin/billing-workspace-limits" variant="default">Check my usage</Button></Group>
     {!loading && fit && <Text size="xs" c="dimmed">Based on today's usage, your store would fit the {fit.name} plan.</Text>}
   </>;
 }

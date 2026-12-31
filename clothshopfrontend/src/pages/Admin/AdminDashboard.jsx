@@ -11,6 +11,14 @@ import LoadingState from "../../components/common/Loader";
 import { formatPrice } from "../../components/product/productOptions";
 import { useGetSearchProductsQuery, useGetWorkspaceProductsQuery } from "../../redux/auth/productApi";
 import { useGetWorkspaceOrdersQuery, useGetWorkspacePaymentsQuery } from "../../redux/auth/adminApi";
+import WorkspaceSwitcher from "./WorkspaceSwitcher";
+import UpgradeButton from "./UpgradeButton";
+import { findNavItem } from "./adminNav";
+import { useT } from "../../i18n/i18n";
+import { useDisplayCurrency } from "../../hooks/useDisplayCurrency";
+import { setDisplayCurrency } from "../../components/product/productOptions";
+import { adminStellar } from "./stellarTheme";
+import { pickWorkspace, useActiveWorkspaceId } from "../../hooks/useActiveWorkspace";
 import { useCreateWorkspaceMutation, useGetMyWorkspacesQuery } from "../../redux/auth/workspaceApi";
 import { useGetProfileQuery, useLogoutMutation } from "../../redux/auth/authApi";
 import { useDeleteAllNotificationsMutation, useDeleteNotificationMutation, useGetNotificationsQuery, useMarkAllNotificationsReadMutation, useMarkNotificationReadMutation } from "../../redux/auth/notificationApi";
@@ -19,6 +27,8 @@ import { apiBaseUrl, clearSessionHints } from "../../redux/api/baseQueryWithAuth
 import { handleAdminOrderNotificationUpdate } from "../../redux/auth/admin.dispacher";
 import adminDashboardStyles from "./adminDashboardStyles";
 import adminTheme from "./adminTheme";
+import adminPolish from "./adminPolishStyles";
+import TicketDrawer from "./TicketDrawer";
 import AdminSection from "./AdminSection";
 import AdminSidebarNav, { adminSidebarStyles } from "./AdminSidebarNav";
 import portalTheme from "./portalTheme";
@@ -37,35 +47,35 @@ const adminOverviewStyles = `
 .admin-overview-bottom{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(220px,.9fr) minmax(210px,.75fr);gap:14px;margin-bottom:14px}
 .admin-overview-top,.admin-overview-bottom{width:100%;box-sizing:border-box;align-items:stretch}
 .admin-dashboard{width:100%;box-sizing:border-box}.admin-main{width:auto;min-width:0;flex:1 1 auto;box-sizing:border-box}.admin-content{width:100%;box-sizing:border-box}
-.admin-overview-card{min-width:0;padding:15px 16px;border:1px solid #e9e7ee;border-radius:11px;background:#fff;box-shadow:0 3px 12px #28203204}
+.admin-overview-card{min-width:0;padding:15px 16px;border:1px solid #ebebeb;border-radius:11px;background:#fff;box-shadow:0 3px 12px #29292904}
 .admin-overview-card h2{font-size:13px;font-weight:650;letter-spacing:-.2px}
 .admin-overview-svg{display:block;width:100%;height:190px;overflow:visible}
-.admin-overview-gridline{stroke:#efedf3;stroke-width:1}
-.admin-overview-line{fill:none;stroke:#0ea5e9;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-.admin-overview-bar{fill:#bae6fd}.admin-overview-bar.active{fill:#0ea5e9}
-.admin-overview-table th{color:#8c8995;font-size:9px;font-weight:600}.admin-overview-table td{font-size:10px;border-color:#efedf3}
-.admin-overview-status-ring{display:grid;width:112px;height:112px;place-items:center;margin:5px auto 12px;border-radius:50%;background:conic-gradient(#0ea5e9 0 var(--ring-a),#7dd3fc var(--ring-a) var(--ring-b),#67c3a8 var(--ring-b) var(--ring-c),#55a9e8 var(--ring-c) 100%)}
+.admin-overview-gridline{stroke:#f0f0f0;stroke-width:1}
+.admin-overview-line{fill:none;stroke:#2b2b2b;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.admin-overview-bar{fill:#e0e0e0}.admin-overview-bar.active{fill:#2b2b2b}
+.admin-overview-table th{color:#8c8995;font-size:9px;font-weight:600}.admin-overview-table td{font-size:10px;border-color:#f0f0f0}
+.admin-overview-status-ring{display:grid;width:112px;height:112px;place-items:center;margin:5px auto 12px;border-radius:50%;background:conic-gradient(#2b2b2b 0 var(--ring-a),#bdbdbd var(--ring-a) var(--ring-b),#67c3a8 var(--ring-b) var(--ring-c),#9f9f9f var(--ring-c) 100%)}
 .admin-overview-status-hole{display:grid;width:72px;height:72px;place-content:center;border-radius:50%;background:#fff;text-align:center}
 .admin-overview-legend{display:grid;gap:7px}.admin-overview-legend-row{display:flex;align-items:center;justify-content:space-between;gap:7px;color:#777580;font-size:10px}.admin-overview-dot{width:7px;height:7px;border-radius:50%}
-.admin-overview-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 16px;border:1px solid #d6ecfb;border-radius:10px;background:#f0f9ff}
-.admin-topbar{justify-content:flex-start;gap:22px}.admin-search-container{position:relative;width:min(420px,42vw);margin-left:auto}.admin-search{width:100%;margin-left:0}.admin-search-popover{position:absolute;z-index:30;top:calc(100% + 7px);left:0;width:100%;max-height:min(420px,70vh);overflow-y:auto;padding:5px}.admin-search-group-label{padding:8px 9px 4px;color:#9693a0;font-size:9px;font-weight:700;letter-spacing:.08em}.admin-search-result{display:flex;width:100%;min-height:50px;align-items:center;gap:9px;padding:7px;border:0;border-radius:7px;color:inherit;background:transparent;text-align:left;cursor:pointer}.admin-search-result:hover{background:#f7f4fd}.admin-search-result-copy{display:grid;min-width:0;flex:1;gap:3px}.admin-search-result-copy strong,.admin-search-result-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.admin-search-result-copy strong{font-size:11px;font-weight:600}.admin-search-result-copy small{color:#85838f;font-size:10px}.admin-search-result-type{color:#8c8995;font-size:9px}.admin-search-order-icon{display:grid;width:34px;height:38px;flex:0 0 auto;place-items:center;border-radius:7px;color:#0369a1;background:#f2edff}.admin-top-actions{flex:0 0 auto}
+.admin-overview-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 16px;border:1px solid #e9e9e9;border-radius:10px;background:#f6f6f6}
+.admin-topbar{justify-content:flex-start;gap:22px}.admin-search-container{position:relative;width:min(420px,42vw);margin-left:auto}.admin-search{width:100%;margin-left:0}.admin-search-popover{position:absolute;z-index:30;top:calc(100% + 7px);left:0;width:100%;max-height:min(420px,70vh);overflow-y:auto;padding:5px}.admin-search-group-label{padding:8px 9px 4px;color:#9693a0;font-size:9px;font-weight:700;letter-spacing:.08em}.admin-search-result{display:flex;width:100%;min-height:50px;align-items:center;gap:9px;padding:7px;border:0;border-radius:7px;color:inherit;background:transparent;text-align:left;cursor:pointer}.admin-search-result:hover{background:#f9f9f9}.admin-search-result-copy{display:grid;min-width:0;flex:1;gap:3px}.admin-search-result-copy strong,.admin-search-result-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.admin-search-result-copy strong{font-size:11px;font-weight:600}.admin-search-result-copy small{color:#85838f;font-size:10px}.admin-search-result-type{color:#8c8995;font-size:9px}.admin-search-order-icon{display:grid;width:34px;height:38px;flex:0 0 auto;place-items:center;border-radius:7px;color:#111111;background:#f6f6f6}.admin-top-actions{flex:0 0 auto}
 .admin-dashboard{padding:0}.admin-sidebar{inset:0 auto 0 0;border-radius:0}.admin-main{min-height:100vh;border-radius:0}
-.admin-dashboard[data-theme="dark"] .admin-topbar-brand,.admin-dashboard[data-theme="dark"] .admin-topbar-page{color:#e8f4fc}.admin-dashboard[data-theme="dark"] .admin-topbar-divider{background:#1f3f57}
+.admin-dashboard[data-theme="dark"] .admin-topbar-brand,.admin-dashboard[data-theme="dark"] .admin-topbar-page{color:#f2f2f2}.admin-dashboard[data-theme="dark"] .admin-topbar-divider{background:#3b3b3b}
 @media(max-width:1250px){.admin-overview-bottom{grid-template-columns:minmax(0,1.25fr) minmax(220px,.9fr)}.admin-overview-status-card{grid-column:1/-1}}
 @media(max-width:1000px){.admin-overview-top{grid-template-columns:minmax(0,1fr)}.admin-overview-bottom{grid-template-columns:minmax(0,1fr) minmax(220px,.85fr)}.admin-overview-status-card{grid-column:auto}}
 @media(max-width:820px){.admin-overview-top,.admin-overview-bottom{grid-template-columns:1fr}.admin-overview-status-card{grid-column:auto}.admin-topbar{gap:10px}.admin-search-container{width:auto;flex:1;margin-left:0}.admin-search{width:100%;flex:1;margin-left:0}}
 @media(max-width:820px){.admin-main{width:100%;margin-left:0}}
-.admin-dashboard[data-theme="dark"]{--admin-ink:#e8f4fc;--admin-muted:#9bb9cf;--admin-line:#1f3f57;background:#07131d;color:var(--admin-ink)}
-.admin-dashboard[data-theme="dark"] .admin-sidebar,.admin-dashboard[data-theme="dark"] .admin-main{background:#0b1d2b;color:#e8f4fc;border-color:#1f3f57}
+.admin-dashboard[data-theme="dark"]{--admin-ink:#f2f2f2;--admin-muted:#b5b5b5;--admin-line:#3b3b3b;background:#121212;color:var(--admin-ink)}
+.admin-dashboard[data-theme="dark"] .admin-sidebar,.admin-dashboard[data-theme="dark"] .admin-main{background:#1b1b1b;color:#f2f2f2;border-color:#3b3b3b}
 .admin-dashboard[data-theme="dark"] .admin-sidebar{box-shadow:0 8px 26px #0005}
-.admin-dashboard[data-theme="dark"] .admin-brand,.admin-dashboard[data-theme="dark"] .admin-nav-link{color:#e0f2fe}
-.admin-dashboard[data-theme="dark"] .admin-nav-link:hover{background:#143049;color:#fff}
-.admin-dashboard[data-theme="dark"] .admin-nav-link.active{background:#123248;color:#e0f2fe}
-.admin-dashboard[data-theme="dark"] .admin-overview-card,.admin-dashboard[data-theme="dark"] .admin-overview-status-hole,.admin-dashboard[data-theme="dark"] .admin-panel,.admin-dashboard[data-theme="dark"] .admin-stat-card,.admin-dashboard[data-theme="dark"] .admin-content .mantine-Paper-root{background:#211f29!important;color:#e8f4fc;border-color:#1f3f57}
-.admin-dashboard[data-theme="dark"] .admin-overview-banner{background:#12293b;border-color:#1d4560}
-.admin-dashboard[data-theme="dark"] .admin-overview-gridline{stroke:#1f3f57}
-.admin-dashboard[data-theme="dark"] .admin-overview-table td,.admin-dashboard[data-theme="dark"] .admin-overview-table th{border-color:#1f3f57;color:#e0f2fe}
-.admin-dashboard[data-theme="dark"] .mantine-Table-tbody tr:hover{background:#143049}
+.admin-dashboard[data-theme="dark"] .admin-brand,.admin-dashboard[data-theme="dark"] .admin-nav-link{color:#f1f1f1}
+.admin-dashboard[data-theme="dark"] .admin-nav-link:hover{background:#2f2f2f;color:#fff}
+.admin-dashboard[data-theme="dark"] .admin-nav-link.active{background:#2d2d2d;color:#f1f1f1}
+.admin-dashboard[data-theme="dark"] .admin-overview-card,.admin-dashboard[data-theme="dark"] .admin-overview-status-hole,.admin-dashboard[data-theme="dark"] .admin-panel,.admin-dashboard[data-theme="dark"] .admin-stat-card,.admin-dashboard[data-theme="dark"] .admin-content .mantine-Paper-root{background:#242424!important;color:#f2f2f2;border-color:#3b3b3b}
+.admin-dashboard[data-theme="dark"] .admin-overview-banner{background:#272727;border-color:#3f3f3f}
+.admin-dashboard[data-theme="dark"] .admin-overview-gridline{stroke:#3b3b3b}
+.admin-dashboard[data-theme="dark"] .admin-overview-table td,.admin-dashboard[data-theme="dark"] .admin-overview-table th{border-color:#3b3b3b;color:#f1f1f1}
+.admin-dashboard[data-theme="dark"] .mantine-Table-tbody tr:hover{background:#2f2f2f}
 `;
 
 const initialValues = { name: "", slug: "", description: "", logo: "" };
@@ -74,8 +84,11 @@ const emptyProducts = [];
 export default function AdminDashboard({ colorScheme = "light", toggleColorScheme = () => {} }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const t = useT();
+  useDisplayCurrency(); // re-render the panel when the store currency changes
   const { section: routeSection } = useParams();
-  const activeSection = routeSection || (pathname.startsWith("/admin/delivery") ? "delivery" : pathname.startsWith("/admin/m/") ? "module" : "dashboard");
+  const isModulePage = Boolean(routeSection && findNavItem(routeSection));
+  const activeSection = isModulePage ? "module" : routeSection || (pathname.startsWith("/admin/delivery") ? "delivery" : "dashboard");
   const overviewActive = activeSection === "dashboard" || activeSection === "analytics";
   const dispatch = useDispatch();
   const [opened, { open, close }] = useDisclosure(false);
@@ -96,7 +109,8 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
   const [deleteNotification] = useDeleteNotificationMutation();
   const [deleteAllNotifications, { isLoading: deletingAllNotifications }] = useDeleteAllNotificationsMutation();
   const workspaces = currentData?.workspaces || currentData?.data || [];
-  const selectedWorkspace = workspaces[0];
+  const activeWorkspaceId = useActiveWorkspaceId();
+  const selectedWorkspace = pickWorkspace(workspaces, activeWorkspaceId);
   const subscription = selectedWorkspace?.subscription;
   const planLock = lockReason(subscription, pathname);
   const { currentData: adminProductSearch, isFetching: adminSearchLoading, isError: adminSearchError } = useGetSearchProductsQuery({ search: debouncedAdminSearch, workspace: selectedWorkspace?._id, page: 1, limit: 8 }, {
@@ -119,12 +133,6 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
   const orders = ordersResponse?.data || emptyProducts;
   const payments = paymentsResponse?.data || emptyProducts;
   const collectedRevenue = payments.filter((payment) => ["pending", "processing", "success", "partially_refunded"].includes(payment.paymentStatus)).reduce((sum, payment) => sum + Math.max(0, (Number(payment.amount) || 0) - (Number(payment.refundedAmount) || 0)), 0);
-  const workspaceLogo = selectedWorkspace?.logo
-    ? (/^(https?:|data:|blob:)/i.test(selectedWorkspace.logo)
-      ? selectedWorkspace.logo
-      : `${apiBaseUrl.replace(/\/api\/?$/, "")}${selectedWorkspace.logo.startsWith("/") ? "" : "/"}${selectedWorkspace.logo}`)
-    : "";
-  const workspaceName = selectedWorkspace?.name || "HiFashionHub";
   const customerCount = new Set(orders.map((order) => order.user?._id || order.user?.email).filter(Boolean)).size;
   const notifications = (notificationsQuery.currentData?.data || []).filter((item) => item.type === "order" && (!item.workspace || !selectedWorkspace?._id || String(item.workspace?._id || item.workspace) === String(selectedWorkspace._id)));
   const unreadNotifications = notifications.filter((item) => !item.isRead);
@@ -137,6 +145,16 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
       handleAdminOrderNotificationUpdate({ dispatch }, selectedWorkspace._id);
     }
   }, [dispatch, notificationsQuery.currentData?.data, selectedWorkspace?._id]);
+
+  // Show every price in the selected store's currency while inside the admin panel.
+  const storeCurrency = selectedWorkspace?.currency || "INR";
+  useEffect(() => { setDisplayCurrency(storeCurrency); }, [storeCurrency]);
+  useEffect(() => () => setDisplayCurrency("INR"), []);
+
+  // A brand-new admin has no workspace yet, so send them through onboarding.
+  useEffect(() => {
+    if (currentData && !isError && workspaces.length === 0) navigate("/admin/onboarding", { replace: true });
+  }, [currentData, isError, workspaces.length, navigate]);
 
   const form = useFormik({
     initialValues,
@@ -191,10 +209,10 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
   const analyticsView = isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <>
     <div className="admin-heading-row"><div><Title order={1} className="admin-heading">Analytics</Title><Text c="dimmed" size="sm">Detailed insights about {selectedWorkspace?.name || "your store"}.</Text></div></div>
     <SimpleGrid cols={{ base: 1, xs: 2, xl: 4 }} spacing="md" className="admin-stat-grid">
-      <StatCard label="Total revenue" value={paymentsLoading ? "—" : formatPrice(collectedRevenue)} note="Workspace order payments" tone="peach" icon={CircleDollarSign} />
-      <StatCard label="Total orders" value={ordersLoading ? "—" : (ordersResponse?.pagination?.total ?? orders.length).toLocaleString()} note="Orders in your workspace" tone="sage" icon={ShoppingBag} />
-      <StatCard label="Avg order value" value={ordersLoading ? "—" : formatPrice(averageOrder)} note="Excludes cancelled orders" tone="blue" icon={CreditCard} />
-      <StatCard label="Total customers" value={ordersLoading ? "—" : customerCount.toLocaleString()} note="From recent orders" tone="rose" icon={UserRoundSearch} />
+      <StatCard label={t("Total revenue")} value={paymentsLoading ? "—" : formatPrice(collectedRevenue)} note="Workspace order payments" tone="peach" icon={CircleDollarSign} />
+      <StatCard label={t("Total orders")} value={ordersLoading ? "—" : (ordersResponse?.pagination?.total ?? orders.length).toLocaleString()} note="Orders in your workspace" tone="sage" icon={ShoppingBag} />
+      <StatCard label={t("Avg order value")} value={ordersLoading ? "—" : formatPrice(averageOrder)} note="Excludes cancelled orders" tone="blue" icon={CreditCard} />
+      <StatCard label={t("Total customers")} value={ordersLoading ? "—" : customerCount.toLocaleString()} note="From recent orders" tone="rose" icon={UserRoundSearch} />
     </SimpleGrid>
     <div className="admin-overview-top"><RevenueOverview orders={orders} loading={ordersLoading} /><AnalyticsOverview orders={orders} loading={ordersLoading} /></div>
     <div className="admin-overview-bottom" style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(240px,1fr)" }}><TopProductsOverview orders={orders} products={products} loading={ordersLoading || productsLoading} onViewAll={() => navigate("/admin/products")} /><OrderStatusOverview orders={orders} total={ordersResponse?.pagination?.total ?? orders.length} /></div>
@@ -212,9 +230,10 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
 
   return (
     <div className="admin-dashboard" data-theme={colorScheme}>
-      <style>{adminDashboardStyles + adminOverviewStyles + adminTheme + adminSidebarStyles + portalTheme}</style>
+      <style>{adminDashboardStyles + adminOverviewStyles + adminTheme + adminSidebarStyles + portalTheme + adminPolish + adminStellar}</style>
       <aside className={`admin-sidebar nv${sidebarOpen ? " is-open" : ""}`}>
-        <Link to="/admin" className="admin-brand"><span className="admin-brand-mark">{workspaceLogo ? <img src={workspaceLogo} alt="" /> : <Boxes size={19} />}</span><span className="admin-brand-copy"><strong>{workspaceName}</strong><small>Admin Panel</small></span></Link>
+        <Link to="/admin" className="admin-brand" style={{ paddingBottom: 16 }}><span className="admin-brand-mark"><Boxes size={19} /></span><span className="admin-brand-copy"><strong>HiFashionHub</strong><small>Admin Panel</small></span></Link>
+        <WorkspaceSwitcher workspaces={workspaces} active={selectedWorkspace} email={admin?.email} canCreate={Boolean(currentData?.canCreate)} limit={currentData?.workspaceLimit || 1} onNavigate={() => setSidebarOpen(false)} />
         <AdminSidebarNav subscription={subscription} onNavigate={() => setSidebarOpen(false)} onSignOut={signOut} signingOut={isSigningOut} />
         <div className="admin-sidebar-foot">Store workspace · {selectedWorkspace?.name || "Overview"}</div>
       </aside>
@@ -223,7 +242,7 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
         <header className="admin-topbar">
           <Button className="admin-mobile-menu" variant="subtle" color="dark" onClick={() => setSidebarOpen((value) => !value)} aria-label="Toggle admin menu"><Menu size={20} /></Button>
           <div className="admin-search-container">
-            <label className="admin-search"><Search size={17} /><input aria-label="Search stock, orders, and products" placeholder="Search stock, orders, products" value={adminSearch} onChange={(event) => setAdminSearch(event.currentTarget.value)} onFocus={() => setSearchFocused(true)} onKeyDown={(event) => { if (event.key === "Escape") setSearchFocused(false); if (event.key === "Enter" && adminSearch.trim()) { setSearchFocused(false); const destination = matchingOrders.length ? "orders" : "products"; navigate(`/admin/${destination}?search=${encodeURIComponent(adminSearch.trim())}`); } }} /><span className="admin-search-hint" aria-hidden="true">Ctrl K</span><button type="button" aria-label="Clear search" onClick={() => { setAdminSearch(""); setSearchFocused(true); }} style={{ border: 0, padding: 2, background: "transparent", color: "inherit", cursor: "pointer", visibility: adminSearch ? "visible" : "hidden" }}>×</button></label>
+            <label className="admin-search"><Search size={17} /><input aria-label="Search stock, orders, and products" placeholder={t("Search stock, orders, products")} value={adminSearch} onChange={(event) => setAdminSearch(event.currentTarget.value)} onFocus={() => setSearchFocused(true)} onKeyDown={(event) => { if (event.key === "Escape") setSearchFocused(false); if (event.key === "Enter" && adminSearch.trim()) { setSearchFocused(false); const destination = matchingOrders.length ? "orders" : "products"; navigate(`/admin/${destination}?search=${encodeURIComponent(adminSearch.trim())}`); } }} /><span className="admin-search-hint" aria-hidden="true">Ctrl K</span><button type="button" aria-label="Clear search" onClick={() => { setAdminSearch(""); setSearchFocused(true); }} style={{ border: 0, padding: 2, background: "transparent", color: "inherit", cursor: "pointer", visibility: adminSearch ? "visible" : "hidden" }}>×</button></label>
             {searchFocused && adminSearch.trim().length >= 2 && <Paper className="admin-search-popover" withBorder radius="md" shadow="md">
               {adminSearchLoading && <Text size="xs" c="dimmed" p="sm">Searching workspace products…</Text>}
               {adminSearchError && <Text size="xs" c="red" p="sm">Product search is temporarily unavailable.</Text>}
@@ -236,27 +255,28 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
               {!adminSearchLoading && !adminSearchError && !matchingProducts.length && !matchingOrders.length && <Text size="xs" c="dimmed" p="sm">No products or recent orders match “{debouncedAdminSearch}”.</Text>}
             </Paper>}
           </div>
-          <Group gap={10} className="admin-top-actions"><ActionIcon variant="default" aria-label={`Switch to ${colorScheme === "dark" ? "light" : "dark"} theme`} onClick={toggleColorScheme}>{colorScheme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</ActionIcon><Button variant="subtle" color="gray" aria-label={`Notifications${unreadNotifications.length ? `, ${unreadNotifications.length} unread` : ""}`} onClick={() => setNotificationsOpen(true)} leftSection={<Bell size={17} />}>{unreadNotifications.length > 0 && <Badge key={`badge-${ringKey}`} className={ringKey ? "badge-blink" : undefined} size="xs" color="violet" circle>{unreadNotifications.length}</Badge>}</Button><ActionMenu label={admin?.fullName || "Administrator account"} radius="md" items={[
-            { label: "Personal information", icon: <UserRound size={16} />, to: "/admin/account/profile" },
-            { label: "Sign-in & security", icon: <ShieldCheck size={16} />, to: "/admin/account/security" },
-            { label: "Workspace settings", icon: <Store size={16} />, to: "/admin/account/workspaces" },
-          { label: "Sign out", icon: <LogOut size={16} />, action: signOut, disabled: isSigningOut, danger: true },
-          ]} target={<Button className="admin-account-trigger" variant="subtle" color="gray" aria-label="Open admin account menu" rightSection={<ChevronDown size={14} />}><UserAvatar user={admin} size={32} radius="xl" color="gray" variant="light" /><span className="admin-account-name">My account</span></Button>} /></Group>
+          <Group gap={10} className="admin-top-actions"><UpgradeButton subscription={subscription} /><TicketDrawer storeName={selectedWorkspace?.name} /><ActionIcon variant="default" aria-label={`Switch to ${colorScheme === "dark" ? "light" : "dark"} theme`} onClick={toggleColorScheme}>{colorScheme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</ActionIcon><Button variant="subtle" color="gray" aria-label={`Notifications${unreadNotifications.length ? `, ${unreadNotifications.length} unread` : ""}`} onClick={() => setNotificationsOpen(true)} leftSection={<Bell size={17} />}>{unreadNotifications.length > 0 && <Badge key={`badge-${ringKey}`} className={ringKey ? "badge-blink" : undefined} size="xs" color="violet" circle>{unreadNotifications.length}</Badge>}</Button><ActionMenu label={admin?.fullName || "Administrator account"} radius="md" items={[
+            { label: t("Account settings"), icon: <Settings size={16} />, to: "/admin/account/profile" },
+            { label: t("Personal information"), icon: <UserRound size={16} />, to: "/admin/account/profile" },
+            { label: t("Sign-in & security"), icon: <ShieldCheck size={16} />, to: "/admin/account/security" },
+            { label: t("Workspace settings"), icon: <Store size={16} />, to: "/admin/account/workspaces" },
+          { label: t("Sign out"), icon: <LogOut size={16} />, action: signOut, disabled: isSigningOut, danger: true },
+          ]} target={<Button className="admin-account-trigger" variant="subtle" color="gray" aria-label="Open admin account menu" rightSection={<ChevronDown size={14} />}><UserAvatar user={admin} size={32} radius="xl" color="gray" variant="light" /><span className="admin-account-name">{t("My account")}</span></Button>} /></Group>
         </header>
 
         <div className="admin-content">
           <PlanBanner subscription={subscription} />
           {activeSection === "dashboard" && <div className="admin-heading-row">
-            <div><Text className="admin-eyebrow">STORE ADMINISTRATION</Text><Title order={1} className="admin-heading">Dashboard</Title><Text c="dimmed" size="sm">Welcome back, {admin?.fullName?.split(" ")[0] || "Admin"}! 👋 Here’s what’s happening with {selectedWorkspace?.name || "your store"} today.</Text></div>
-            <Group gap="sm">{workspaces.length === 0 && <Button color="dark" leftSection={<Plus size={16} />} onClick={open}>Create workspace</Button>}<Button variant="default" className="kk-refresh-btn" leftSection={<RefreshCw size={16} className={refreshing ? "kk-spin" : ""} />} onClick={refreshDashboard} disabled={refreshing} aria-label="Refresh dashboard data">{refreshing ? "Refreshing…" : "Refresh"}</Button></Group>
+            <div><Text className="admin-eyebrow">{t("STORE ADMINISTRATION")}</Text><Title order={1} className="admin-heading">{t("Dashboard")}</Title><Text c="dimmed" size="sm">Welcome back, {admin?.fullName?.split(" ")[0] || "Admin"}! 👋 Here’s what’s happening with {selectedWorkspace?.name || "your store"} today.</Text></div>
+            <Group gap="sm">{workspaces.length === 0 && <Button color="dark" leftSection={<Plus size={16} />} onClick={open}>{t("Create workspace")}</Button>}<Button variant="default" className="kk-refresh-btn" leftSection={<RefreshCw size={16} className={refreshing ? "kk-spin" : ""} />} onClick={refreshDashboard} disabled={refreshing} aria-label="Refresh dashboard data">{refreshing ? t("Refreshing…") : t("Refresh")}</Button></Group>
           </div>}
 
           {planLock && subscription ? <FeatureLocked reason={planLock} subscription={subscription} /> : activeSection === "module" ? (isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <AdminModulePage slug={pathname.split("/").pop()} workspace={selectedWorkspace} />) : activeSection === "delivery" ? <AdminDeliveryRoutes /> : activeSection === "analytics" ? analyticsView : activeSection === "notifications" ? notificationsView : activeSection === "assistant" ? (isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : selectedWorkspace ? <AdminAssistant key={selectedWorkspace._id} workspace={selectedWorkspace} /> : <div className="admin-empty"><Text fw={600}>Create a workspace first</Text><Text size="sm" c="dimmed">The assistant needs a store to analyse.</Text></div>) : activeSection !== "dashboard" ? isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <AdminSection section={activeSection} workspace={selectedWorkspace} workspaces={workspaces} /> : isLoading ? <LoadingState label="Loading your workspace" /> : isError ? <ErrorAlert title="Workspaces could not load" onRetry={refetch} /> : <>
             <SimpleGrid cols={{ base: 1, xs: 2, xl: 4 }} spacing="md" className="admin-stat-grid">
-              <StatCard label="Total sales" value={paymentsLoading ? "—" : formatPrice(collectedRevenue)} note="Workspace order payments" tone="peach" icon={CircleDollarSign} />
-              <StatCard label="Total orders" value={ordersLoading ? "—" : (ordersResponse?.pagination?.total ?? orders.length).toLocaleString()} note="Orders in your workspace" tone="sage" icon={ShoppingBag} />
-              <StatCard label="Total customers" value={ordersLoading ? "—" : customerCount.toLocaleString()} note="From recent orders" tone="blue" icon={UserRoundSearch} />
-              <StatCard label="Total products" value={productsLoading ? "—" : (productsResponse?.pagination?.total ?? products.length).toLocaleString()} note="Active in your catalogue" tone="rose" icon={ShoppingBag} />
+              <StatCard label={t("Total sales")} value={paymentsLoading ? "—" : formatPrice(collectedRevenue)} note="Workspace order payments" tone="peach" icon={CircleDollarSign} />
+              <StatCard label={t("Total orders")} value={ordersLoading ? "—" : (ordersResponse?.pagination?.total ?? orders.length).toLocaleString()} note="Orders in your workspace" tone="sage" icon={ShoppingBag} />
+              <StatCard label={t("Total customers")} value={ordersLoading ? "—" : customerCount.toLocaleString()} note="From recent orders" tone="blue" icon={UserRoundSearch} />
+              <StatCard label={t("Total products")} value={productsLoading ? "—" : (productsResponse?.pagination?.total ?? products.length).toLocaleString()} note="Active in your catalogue" tone="rose" icon={ShoppingBag} />
             </SimpleGrid>
 
             <div className="admin-overview-top">
@@ -276,7 +296,7 @@ export default function AdminDashboard({ colorScheme = "light", toggleColorSchem
       <Drawer opened={notificationsOpen} onClose={() => setNotificationsOpen(false)} position="right" title={<Group justify="space-between" wrap="nowrap" style={{ width: "100%" }}><Text fw={600}>Order notifications</Text><MantineMenu position="bottom-end" withinPortal><MantineMenu.Target><ActionIcon variant="subtle" color="gray" aria-label="Notification actions"><MoreHorizontal size={19} /></ActionIcon></MantineMenu.Target><MantineMenu.Dropdown><MantineMenu.Item leftSection={<CheckCheck size={15} />} disabled={!unreadNotifications.length || markingAllRead} onClick={() => markAllNotificationsRead().unwrap().then(() => toast.success("All notifications marked as read.")).catch((error) => toast.error(error?.data?.message || "Unable to update notifications."))}>Mark all as read</MantineMenu.Item><MantineMenu.Item color="red" leftSection={<Trash2 size={15} />} disabled={!notifications.length || deletingAllNotifications} onClick={() => deleteAllNotifications().unwrap().then(() => toast.success("All notifications removed.")).catch((error) => toast.error(error?.data?.message || "Unable to remove notifications."))}>Remove all</MantineMenu.Item></MantineMenu.Dropdown></MantineMenu></Group>} size="sm">
         <Stack gap="sm">
           <Text size="sm" c="dimmed">New customer orders for your workspace</Text>
-          {notificationsQuery.isLoading ? <LoadingState label="Loading notifications" /> : notificationsQuery.isError ? <ErrorAlert title="Notifications could not load" onRetry={notificationsQuery.refetch} /> : notifications.length ? notifications.map((item) => <Paper key={item._id} withBorder radius="md" p="sm" style={{ background: item.isRead ? undefined : "#f0f9ff", boxShadow: "0 5px 14px rgba(32, 28, 45, 0.07)" }}><Group justify="space-between" align="flex-start" wrap="nowrap"><div style={{ minWidth: 0, cursor: "pointer" }} onClick={async () => { if (!item.isRead) { try { await markNotificationRead(item._id).unwrap(); } catch (error) { toast.error(error?.data?.message || "Unable to update notification."); } } setNotificationsOpen(false); navigate("/admin/orders"); }}><Group gap="xs"><Bell size={15} color="#0369a1" /><Text size="sm" fw={600}>{item.title}</Text>{!item.isRead && <Badge size="xs" color="violet">New</Badge>}</Group><Text size="xs" c="dimmed" mt={5}>{item.message}</Text><Text size="xs" c="dimmed" mt={5}>{formatDateTime(item.createdAt)}</Text></div><MantineMenu position="bottom-end" withinPortal><MantineMenu.Target><ActionIcon variant="subtle" color="gray" aria-label={`Actions for ${item.title}`}><MoreHorizontal size={17} /></ActionIcon></MantineMenu.Target><MantineMenu.Dropdown><MantineMenu.Item leftSection={<Check size={15} />} disabled={item.isRead} onClick={() => markNotificationRead(item._id).unwrap().catch((error) => toast.error(error?.data?.message || "Unable to update notification."))}>Mark as read</MantineMenu.Item><MantineMenu.Item color="red" leftSection={<Trash2 size={15} />} onClick={() => deleteNotification(item._id).unwrap().catch((error) => toast.error(error?.data?.message || "Unable to remove notification."))}>Remove</MantineMenu.Item></MantineMenu.Dropdown></MantineMenu></Group></Paper>) : <div className="admin-empty"><Bell size={24} /><Text fw={600}>No order notifications</Text><Text size="sm" c="dimmed">New customer orders will show here.</Text></div>}
+          {notificationsQuery.isLoading ? <LoadingState label="Loading notifications" /> : notificationsQuery.isError ? <ErrorAlert title="Notifications could not load" onRetry={notificationsQuery.refetch} /> : notifications.length ? notifications.map((item) => <Paper key={item._id} withBorder radius="md" p="sm" style={{ background: item.isRead ? undefined : "#f6f6f6", boxShadow: "0 5px 14px rgba(32, 28, 45, 0.07)" }}><Group justify="space-between" align="flex-start" wrap="nowrap"><div style={{ minWidth: 0, cursor: "pointer" }} onClick={async () => { if (!item.isRead) { try { await markNotificationRead(item._id).unwrap(); } catch (error) { toast.error(error?.data?.message || "Unable to update notification."); } } setNotificationsOpen(false); navigate("/admin/orders"); }}><Group gap="xs"><Bell size={15} color="#111111" /><Text size="sm" fw={600}>{item.title}</Text>{!item.isRead && <Badge size="xs" color="violet">New</Badge>}</Group><Text size="xs" c="dimmed" mt={5}>{item.message}</Text><Text size="xs" c="dimmed" mt={5}>{formatDateTime(item.createdAt)}</Text></div><MantineMenu position="bottom-end" withinPortal><MantineMenu.Target><ActionIcon variant="subtle" color="gray" aria-label={`Actions for ${item.title}`}><MoreHorizontal size={17} /></ActionIcon></MantineMenu.Target><MantineMenu.Dropdown><MantineMenu.Item leftSection={<Check size={15} />} disabled={item.isRead} onClick={() => markNotificationRead(item._id).unwrap().catch((error) => toast.error(error?.data?.message || "Unable to update notification."))}>Mark as read</MantineMenu.Item><MantineMenu.Item color="red" leftSection={<Trash2 size={15} />} onClick={() => deleteNotification(item._id).unwrap().catch((error) => toast.error(error?.data?.message || "Unable to remove notification."))}>Remove</MantineMenu.Item></MantineMenu.Dropdown></MantineMenu></Group></Paper>) : <div className="admin-empty"><Bell size={24} /><Text fw={600}>No order notifications</Text><Text size="sm" c="dimmed">New customer orders will show here.</Text></div>}
         </Stack>
       </Drawer>
 
@@ -306,7 +326,7 @@ function PlanBanner({ subscription }) {
     ? subscription.locked ? `Your ${subscription.planName} plan expired on ${date}. Your store is locked until you renew.` : `Your ${subscription.planName} plan expired on ${date}. You're now on Free features.`
     : `Your ${subscription.planName} plan expires in ${subscription.daysLeft} day${subscription.daysLeft === 1 ? "" : "s"} (${date}).`;
   return <Paper withBorder radius="md" p="sm" mb="md" role="status" style={{ borderColor: expired ? "#f87171" : "#fbbf24", background: expired ? "#fef2f2" : "#fffbeb" }}>
-    <Group justify="space-between" gap="sm" wrap="wrap"><Text size="sm" fw={500} c={expired ? "red.8" : "yellow.9"}>{text}</Text><Button component={Link} to="/admin/m/billing-upgrade-plan" size="xs" color={expired ? "red" : "yellow"} variant="light">{expired ? "Renew plan" : "View plans"}</Button></Group>
+    <Group justify="space-between" gap="sm" wrap="wrap"><Text size="sm" fw={500} c={expired ? "red.8" : "yellow.9"}>{text}</Text><Button component={Link} to="/admin/billing-upgrade-plan" size="xs" color={expired ? "red" : "yellow"} variant="light">{expired ? "Renew plan" : "View plans"}</Button></Group>
   </Paper>;
 }
 
@@ -340,7 +360,7 @@ function RevenueOverview({ orders, loading }) {
   const points = months.map((month, index) => `${40 + index * 72},${160 - (month.revenue / maximum) * 112}`).join(" ");
   const totalRevenue = months.reduce((sum, month) => sum + month.revenue, 0);
   return <Paper className="admin-overview-card"><Group justify="space-between" mb="xs"><div><Title order={2}>Revenue overview</Title><Text size="xs" c="dimmed">Monthly order value from the latest 100 orders</Text></div><Badge variant="light" color="violet">Last 6 months</Badge></Group>
-    {loading ? <LoadingState label="Loading revenue overview" /> : <><Group gap="md" mb={5}><Group gap={6}><span className="admin-overview-dot" style={{ background: "#0ea5e9" }} /><Text size="xs" c="dimmed">Order revenue</Text></Group><Text size="sm" fw={650}>{formatPrice(totalRevenue)}</Text></Group><svg className="admin-overview-svg" viewBox="0 0 440 202" preserveAspectRatio="none" role="img" aria-label="Monthly order revenue line chart">{[35, 75, 115, 155].map((y) => <line key={y} x1="30" x2="430" y1={y} y2={y} className="admin-overview-gridline" />)}{totalRevenue > 0 ? <polyline points={points} className="admin-overview-line" /> : <text x="220" y="105" textAnchor="middle" fill="#92909b" fontSize="11">No order revenue in the last 6 months</text>}{months.map((month, index) => <text key={month.key} x={40 + index * 72} y="188" textAnchor="middle" fill="#92909b" fontSize="10">{month.label}</text>)}</svg></>}
+    {loading ? <LoadingState label="Loading revenue overview" /> : <><Group gap="md" mb={5}><Group gap={6}><span className="admin-overview-dot" style={{ background: "#2b2b2b" }} /><Text size="xs" c="dimmed">Order revenue</Text></Group><Text size="sm" fw={650}>{formatPrice(totalRevenue)}</Text></Group><svg className="admin-overview-svg" viewBox="0 0 440 202" preserveAspectRatio="none" role="img" aria-label="Monthly order revenue line chart">{[35, 75, 115, 155].map((y) => <line key={y} x1="30" x2="430" y1={y} y2={y} className="admin-overview-gridline" />)}{totalRevenue > 0 ? <polyline points={points} className="admin-overview-line" /> : <text x="220" y="105" textAnchor="middle" fill="#92909b" fontSize="11">No order revenue in the last 6 months</text>}{months.map((month, index) => <text key={month.key} x={40 + index * 72} y="188" textAnchor="middle" fill="#92909b" fontSize="10">{month.label}</text>)}</svg></>}
   </Paper>;
 }
 
@@ -377,10 +397,10 @@ function TopProductsOverview({ orders, products, loading, onViewAll }) {
 
 function OrderStatusOverview({ orders, total }) {
   const states = [
-    { key: "active", label: "In progress", color: "#0ea5e9", count: orders.filter((order) => ["pending", "confirmed", "processing"].includes(order.orderStatus)).length },
-    { key: "shipped", label: "Shipped", color: "#7dd3fc", count: orders.filter((order) => order.orderStatus === "shipped").length },
+    { key: "active", label: "In progress", color: "#2b2b2b", count: orders.filter((order) => ["pending", "confirmed", "processing"].includes(order.orderStatus)).length },
+    { key: "shipped", label: "Shipped", color: "#bdbdbd", count: orders.filter((order) => order.orderStatus === "shipped").length },
     { key: "delivered", label: "Delivered", color: "#67c3a8", count: orders.filter((order) => order.orderStatus === "delivered").length },
-    { key: "cancelled", label: "Cancelled", color: "#55a9e8", count: orders.filter((order) => order.orderStatus === "cancelled").length },
+    { key: "cancelled", label: "Cancelled", color: "#9f9f9f", count: orders.filter((order) => order.orderStatus === "cancelled").length },
   ];
   const values = states.map((state) => total ? state.count / Math.max(orders.length, 1) * 100 : 0);
   const ring = { "--ring-a": `${values[0]}%`, "--ring-b": `${values[0] + values[1]}%`, "--ring-c": `${values[0] + values[1] + values[2]}%` };

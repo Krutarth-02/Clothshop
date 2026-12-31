@@ -17,7 +17,7 @@ export default function FeatureLocked({ reason, subscription }) {
           : `${info?.label || "This feature"} is included in the ${info?.plan || "a higher"} plan and above. You're on the ${subscription.effectivePlanName} plan.`}
       </Text>
       <Group justify="center" mt="lg">
-        <Button component={Link} to="/admin/m/billing-upgrade-plan">{expired ? "Renew or choose a plan" : "View plans"}</Button>
+        <Button component={Link} to="/admin/billing-upgrade-plan">{expired ? "Renew or choose a plan" : "View plans"}</Button>
         <Button component={Link} to="/admin" variant="default">Back to dashboard</Button>
       </Group>
     </Paper>

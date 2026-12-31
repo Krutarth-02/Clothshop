@@ -12,10 +12,10 @@ const addNotificationJob = async (data) => {
 };
 
 // "Your order was received" WhatsApp message. One job per order (the jobId de-duplicates re-sends).
-const addWhatsAppOrderJob = async ({ orderId, orderNumber, phone, name }) => {
+const addWhatsAppOrderJob = async ({ orderId, orderNumber, phone, name, workspaceId }) => {
   return notificationQueue.add(
     "whatsapp-order-created",
-    { orderId, orderNumber, phone, name },
+    { orderId, orderNumber, phone, name, workspaceId },
     {
       jobId: `whatsapp-order-created-${orderId}`,
       attempts: 3,
