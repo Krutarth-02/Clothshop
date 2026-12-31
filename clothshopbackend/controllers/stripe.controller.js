@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const Order = require("../models/Order");
+const Workspace = require("../models/Workspace");
 const Payment = require("../models/Payment");
 const User = require("../models/User");
 const getStripe = require("../config/stripe");
@@ -72,6 +73,14 @@ exports.createCheckoutSession = async (req, res) => {
     if (orders.length !== orderIds.length) {
       return res.status(400).json({ success: false, message: "Some of these orders can no longer be paid online." });
     }
+    // Charge in the store's currency (set in Settings → Currency). One checkout can only use one currency.
+    const workspaces = await Workspace.find({ _id: { $in: orders.map((order) => order.workspace) } }).select("currency").lean();
+    const currencies = [...new Set(workspaces.map((item) => (item.currency || "INR").toUpperCase()))];
+    if (currencies.length > 1) {
+      return res.status(400).json({ success: false, message: "These orders are from stores that sell in different currencies. Please pay for them one store at a time." });
+    }
+    const currency = currencies[0] || "INR";
+    const zeroDecimal = ["JPY"].includes(currency);
     const stripe = getStripe();
     const origin = getFrontendOrigin();
     const user = await User.findById(req.user._id).select("email");
@@ -82,8 +91,8 @@ exports.createCheckoutSession = async (req, res) => {
       line_items: orders.map((order) => ({
         quantity: 1,
         price_data: {
-          currency: "inr",
-          unit_amount: Math.round(order.totalAmount * 100),
+          currency: currency.toLowerCase(),
+          unit_amount: Math.round(order.totalAmount * (zeroDecimal ? 1 : 100)),
           product_data: { name: `Order ${order.orderNumber}`, description: `${order.items.length} item(s)` },
         },
       })),
@@ -93,7 +102,7 @@ exports.createCheckoutSession = async (req, res) => {
     });
     await Payment.updateMany(
       { order: { $in: orders.map((order) => order._id) }, paymentStatus: { $in: ["pending", "processing"] } },
-      { $set: { paymentMethod: "STRIPE", gatewayOrderId: session.id, paymentStatus: "processing" } },
+      { $set: { paymentMethod: "STRIPE", gatewayOrderId: session.id, paymentStatus: "processing", currency } },
     );
     return res.status(200).json({ success: true, data: { url: session.url, sessionId: session.id } });
   } catch (error) {

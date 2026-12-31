@@ -5,6 +5,7 @@ const Order = require("../models/Order");
 const Product = require("../models/Product");
 const Workspace = require("../models/Workspace");
 const { addAIJob } = require("../queues/aiQueue");
+const { analyzeReview } = require("../services/aiService");
 
 // ======================================
 // 1. ADD REVIEW
@@ -275,6 +276,53 @@ const getWorkspaceReviews = async (req, res) => {
 };
 
 // ======================================
+// 5b. ANALYSE UNSCORED REVIEWS WITH OPENAI (admin presses "Run AI analysis")
+// ======================================
+
+const ANALYSIS_BATCH = 20;
+const SENTIMENTS = ["positive", "neutral", "negative"];
+
+const analyzeWorkspaceReviews = async (req, res) => {
+  try {
+    const { workspaceId } = req.params;
+    const workspace = await Workspace.findOne({ _id: workspaceId, owner: req.user._id });
+    if (!workspace) return res.status(403).json({ success: false, message: "Workspace access denied" });
+
+    const filter = { workspace: workspaceId, isDeleted: false, $or: [{ sentiment: "" }, { sentiment: { $exists: false } }] };
+    const remainingBefore = await Review.countDocuments(filter);
+    const batch = await Review.find(filter).sort({ createdAt: -1 }).limit(ANALYSIS_BATCH);
+
+    let analysed = 0;
+    let failed = 0;
+    let firstError = "";
+    for (const review of batch) {
+      try {
+        const result = await analyzeReview(review.comment);
+        const sentiment = String(result?.sentiment || "").toLowerCase();
+        if (!SENTIMENTS.includes(sentiment)) throw new Error("The AI returned an unexpected answer.");
+        review.sentiment = sentiment;
+        review.sentimentSummary = String(result?.summary || "").slice(0, 500);
+        await review.save();
+        analysed += 1;
+      } catch (error) {
+        failed += 1;
+        firstError ||= error.message;
+        // No point hammering OpenAI when the key itself is missing or rejected.
+        if (error.status === 503 || error.status === 401) break;
+      }
+    }
+
+    if (!analysed && failed) {
+      return res.status(error503(firstError) ? 503 : 502).json({ success: false, message: error503(firstError) ? "OpenAI is not set up on the server (OPENAI_API_KEY)." : `OpenAI could not analyse the reviews: ${firstError}` });
+    }
+    res.status(200).json({ success: true, analysed, failed, remaining: Math.max(0, remainingBefore - analysed) });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+const error503 = (message) => /OPENAI_API_KEY/.test(message);
+
+// ======================================
 // 6. SUPERADMIN ALL REVIEWS
 // ======================================
 
@@ -364,6 +412,7 @@ module.exports = {
   getMyReviews,
   deleteMyReview,
   getWorkspaceReviews,
+  analyzeWorkspaceReviews,
   getAllReviews,
   updateReviewStatus,
 };

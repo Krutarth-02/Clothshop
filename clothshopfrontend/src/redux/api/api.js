@@ -4,5 +4,6 @@ import { baseQueryWithAuth } from "./baseQueryWithAuth";
 export const api = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithAuth,
+  tagTypes: ["Team"],
   endpoints: () => ({}),
 });

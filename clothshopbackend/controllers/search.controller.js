@@ -1,4 +1,5 @@
 const { searchProducts } = require("../services/elasticsearchService");
+const { fallbackSearchProducts } = require("../services/productFallbackSearch");
 
 const { getCache, setCache } = require("../services/redisService");
 
@@ -81,7 +82,16 @@ exports.searchProductsController = async (req, res) => {
     }
 
     // 2. SEARCH ELASTICSEARCH
-    const result = await searchProducts(searchParams);
+    let result;
+    let source = "elasticsearch";
+    try {
+      result = await searchProducts(searchParams);
+    } catch (searchError) {
+      // Elasticsearch is down: keep search working (with typo tolerance) from MongoDB.
+      console.warn("Elasticsearch unavailable; using database search:", searchError.message);
+      result = await fallbackSearchProducts(searchParams);
+      source = "database";
+    }
 
     const responseData = {
       data: result.products,
@@ -104,7 +114,7 @@ exports.searchProductsController = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      source: "elasticsearch",
+      source,
       ...responseData,
     });
   } catch (error) {

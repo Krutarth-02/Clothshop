@@ -14,7 +14,7 @@ export function StoreOverview({ workspace }) {
   const data = useWorkspaceData(workspace, ["products", "orders"]);
   const revenue = data.orders.filter((o) => o.orderStatus !== "cancelled").reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
   return <ModuleBoundary data={data}>
-    <ModuleHeader eyebrow="Store Management" title="Store Overview" subtitle="Your store at a glance." actions={<Button component={Link} to="/admin/m/store-store-profile" variant="light">Edit profile</Button>} />
+    <ModuleHeader eyebrow="Store Management" title="Store Overview" subtitle="Your store at a glance." actions={<Button component={Link} to="/admin/store-store-profile" variant="light">Edit profile</Button>} />
     <StatGrid stats={[{ label: "Products", value: data.productsTotal ?? data.products.length, tone: "blue", icon: Boxes }, { label: "Orders", value: data.ordersTotal ?? data.orders.length, tone: "sage", icon: Package }, { label: "Revenue", value: money(revenue), note: "Latest 100 orders, excl. cancelled", tone: "peach", icon: CircleDollarSign }, { label: "Status", value: titleCase(workspace.status || "active"), tone: "rose", icon: Store }]} />
     <Panel title={workspace.name} subtitle={workspace.description || "No description yet."}>
       <SimpleGrid cols={{ base: 1, sm: 3 }}>
@@ -75,7 +75,7 @@ export function StoreBranding({ workspace }) {
 
 // ---- Help & Support (static guidance + email hand-off; no backend needed) ----
 const faqs = [
-  ["How do I add a product?", "Open Product Management → All Products and press Add product, or use Add New Product in the menu. To add many at once, use Product Import / Export and upload a CSV."],
+  ["How do I add a product?", "Open Product Management → All Products and press Add New Product. To add many at once, use Product Import / Export and upload a CSV."],
   ["How do I update an order's status?", "Open Order Management → All Orders and change the status in the Fulfillment column. Orders move pending → confirmed → processing → shipped → delivered. A delivery is created when an order is confirmed."],
   ["How do I assign a delivery rider?", "On the Orders page, use the Assign rider dropdown on a confirmed order. Only riders who are online and not already on a delivery can be chosen. You can also assign from Delivery Management → Delivery Requests. The rider is notified instantly."],
   ["How do I add delivery staff?", "Go to Delivery Management → Own Delivery Staff and add a rider with a name, email, phone and password. They sign in at /delivery-boy."],
@@ -113,25 +113,7 @@ export function ContactSupport() {
     <Panel>{validEmail
       ? <Stack gap="sm"><Text size="sm">Email us and include your store name and what you were doing.</Text><Group><Button component="a" href={`mailto:${supportEmail}`} leftSection={<Mail size={15} />}>{supportEmail}</Button><Button variant="default" leftSection={<Copy size={15} />} onClick={() => navigator.clipboard?.writeText(supportEmail).then(() => toast.success("Email copied."))}>Copy address</Button></Group></Stack>
       : <Alert color="yellow" variant="light" title="Support email not configured">Set <code>VITE_SUPPORT_EMAIL</code> in the frontend environment to show your support address here.</Alert>}
-      <Text size="xs" c="dimmed" mt="md">Prefer to write it up first? Use <Anchor component={Link} to="/admin/m/help-raise-a-ticket" size="xs">Raise a Ticket</Anchor>.</Text></Panel>
+      <Text size="xs" c="dimmed" mt="md">Prefer to write it up first? Use the Raise a ticket button at the top right of the page.</Text></Panel>
   </>;
 }
 
-export function RaiseTicket({ workspace }) {
-  const [category, setCategory] = useState("Orders");
-  const [subject, setSubject] = useState("");
-  const [details, setDetails] = useState("");
-  const body = `Store: ${workspace.name}\nCategory: ${category}\n\n${details}`;
-  const ready = subject.trim().length >= 4 && details.trim().length >= 10;
-  const copy = () => navigator.clipboard?.writeText(`Subject: ${subject}\n\n${body}`).then(() => toast.success("Ticket text copied."), () => toast.error("Could not copy."));
-  return <>
-    <ModuleHeader eyebrow="Help & Support" title="Raise a Ticket" subtitle="Describe the problem and we'll open an email to support with it filled in." />
-    <Panel><Stack gap="md" maw={560}>
-      <Select label="Category" data={["Orders", "Products", "Delivery", "Payments", "Account", "Other"]} value={category} onChange={setCategory} allowDeselect={false} />
-      <TextInput label="Subject" value={subject} onChange={(e) => setSubject(e.currentTarget.value)} />
-      <Textarea label="What happened?" value={details} onChange={(e) => setDetails(e.currentTarget.value)} autosize minRows={5} maxRows={12} description="Include order numbers or steps to reproduce." />
-      <Group>{validEmail && <Button component="a" href={`mailto:${supportEmail}?subject=${encodeURIComponent(`[${category}] ${subject}`)}&body=${encodeURIComponent(body)}`} disabled={!ready} leftSection={<Mail size={15} />}>Open email</Button>}<Button variant={validEmail ? "default" : "filled"} disabled={!ready} leftSection={<Copy size={15} />} onClick={copy}>Copy ticket text</Button></Group>
-      {!validEmail && <Text size="xs" c="dimmed">No support email is configured, so copy the text and send it to your platform administrator.</Text>}
-    </Stack></Panel>
-  </>;
-}

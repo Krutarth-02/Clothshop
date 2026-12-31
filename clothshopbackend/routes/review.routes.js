@@ -7,6 +7,7 @@ const {
   getMyReviews,
   deleteMyReview,
   getWorkspaceReviews,
+  analyzeWorkspaceReviews,
   getAllReviews,
   updateReviewStatus,
 } = require("../controllers/review.controller");
@@ -31,6 +32,8 @@ router.get(
   authorizeRoles("admin"),
   getWorkspaceReviews,
 );
+
+router.post("/workspace/:workspaceId/analyze", authorizeRoles("admin"), analyzeWorkspaceReviews);
 
 // Super Admin
 router.get("/admin/all", authorizeRoles("superadmin"), getAllReviews);

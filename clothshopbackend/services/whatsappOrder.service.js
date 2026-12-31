@@ -12,7 +12,7 @@ const queueWhatsAppOrderMessage = async (order, buyerId, optIn) => {
     const phone = order.shippingAddress?.phone;
     if (!phone) return false;
     await Promise.race([
-      addWhatsAppOrderJob({ orderId: String(order._id), orderNumber: order.orderNumber, phone, name: order.shippingAddress?.fullName || buyer.fullName }),
+      addWhatsAppOrderJob({ orderId: String(order._id), orderNumber: order.orderNumber, workspaceId: order.workspace ? String(order.workspace) : undefined, phone, name: order.shippingAddress?.fullName || buyer.fullName }),
       new Promise((_, reject) => setTimeout(() => reject(new Error("queue timed out")), 3000)),
     ]);
     return true;

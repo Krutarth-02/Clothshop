@@ -173,11 +173,31 @@ exports.searchProducts = async ({
   ];
 
   if (search) {
+    // Forgives typos ("tshrit", "jens") and half-typed words ("shir"), best matches first.
     must.push({
-      multi_match: {
-        query: search,
-        fields: ["name^3", "description", "workspaceName"],
-        fuzziness: "AUTO",
+      bool: {
+        minimum_should_match: 1,
+        should: [
+          {
+            multi_match: {
+              query: search,
+              fields: ["name^3", "description", "workspaceName^1.5"],
+              fuzziness: "AUTO",
+              fuzzy_transpositions: true,
+              prefix_length: 0,
+              operator: "or",
+              minimum_should_match: "75%",
+            },
+          },
+          {
+            multi_match: {
+              query: search,
+              type: "phrase_prefix",
+              fields: ["name^4", "workspaceName"],
+              boost: 2,
+            },
+          },
+        ],
       },
     });
   }

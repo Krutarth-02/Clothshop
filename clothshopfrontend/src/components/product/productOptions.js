@@ -1,11 +1,25 @@
+import { currencyInfo } from "../../utils/currencies";
+
 const priceFormatters = new Map();
+// The store currency shown for prices. The admin panel sets it from the selected workspace; everywhere else is INR.
+let displayCurrency = "INR";
+const currencyListeners = new Set();
+export const getDisplayCurrency = () => displayCurrency;
+export const subscribeDisplayCurrency = (callback) => { currencyListeners.add(callback); return () => currencyListeners.delete(callback); };
+export const setDisplayCurrency = (code) => {
+  const next = code ? String(code).toUpperCase() : "INR";
+  if (next === displayCurrency) return;
+  displayCurrency = next;
+  currencyListeners.forEach((callback) => callback());
+};
+
 export function formatPrice(value, options = {}) {
   if (typeof value !== "number" || !Number.isFinite(value)) return options.fallback || "—";
   const { fallback: _fallback, ...settings } = options;
-  const format = { style: "currency", currency: "INR", maximumFractionDigits: 2, ...settings };
+  const format = { style: "currency", currency: displayCurrency, maximumFractionDigits: 2, ...settings };
   const key = JSON.stringify(format);
   try {
-    if (!priceFormatters.has(key)) priceFormatters.set(key, new Intl.NumberFormat("en-IN", format));
+    if (!priceFormatters.has(key)) priceFormatters.set(key, new Intl.NumberFormat(currencyInfo(format.currency).locale, format));
     return priceFormatters.get(key).format(value);
   } catch { return options.fallback || "—"; }
 }

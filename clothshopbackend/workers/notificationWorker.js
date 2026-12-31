@@ -2,6 +2,7 @@ const { Worker } = require("bullmq");
 const connection = require("../config/bullmqConnection");
 
 const Notification = require("../models/Notification");
+const WhatsAppMessage = require("../models/WhatsAppMessage");
 const { emitToUser } = require("../utils/socketEmitter");
 const { sendOrderCreatedMessage } = require("../services/whatsapp.service");
 
@@ -10,10 +11,17 @@ const notificationWorker = new Worker(
   async (job) => {
     // WhatsApp "order received" message (see services/whatsapp.service.js).
     if (job.name === "whatsapp-order-created") {
-      const result = await sendOrderCreatedMessage(job.data);
-      if (result.skipped) console.warn("WhatsApp message skipped:", result.reason);
-      else console.log(`WhatsApp order message accepted by ${result.provider} for order ${job.data.orderNumber || job.data.orderId}: ${result.messageId}`);
-      return result;
+      const base = { workspace: job.data.workspaceId, order: job.data.orderId, orderNumber: job.data.orderNumber, customerName: job.data.name, phone: job.data.phone };
+      try {
+        const result = await sendOrderCreatedMessage(job.data);
+        if (result.skipped) console.warn("WhatsApp message skipped:", result.reason);
+        else console.log(`WhatsApp order message accepted by ${result.provider} for order ${job.data.orderNumber || job.data.orderId}: ${result.messageId}`);
+        await WhatsAppMessage.create({ ...base, status: result.skipped ? "skipped" : "sent", provider: result.provider, providerMessageId: result.messageId, error: result.skipped ? result.reason : undefined }).catch(() => {});
+        return result;
+      } catch (error) {
+        await WhatsAppMessage.create({ ...base, status: "failed", error: error.message }).catch(() => {});
+        throw error;
+      }
     }
 
     const {

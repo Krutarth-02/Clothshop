@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { fuzzyMatch } from "../../utils/fuzzy";
 import { ChevronDown, LayoutDashboard, LogOut, Search, X } from "lucide-react";
 import { dashboardItem, superAccountItems, superNavGroups, superSystemItems } from "./superAdminNav";
 
@@ -11,16 +12,16 @@ const readOpen = () => {
 export const superAdminSidebarStyles = `
 .sa-brand-copy{display:grid;min-width:0;line-height:1.2}
 .sa-brand-copy strong{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sa-brand-copy small{color:#a9d4ee;font-size:10.5px;font-weight:500;letter-spacing:0}
+.sa-brand-copy small{color:#cccccc;font-size:10.5px;font-weight:500;letter-spacing:0}
 .sa-nav{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;min-width:0}
 .sa-search{position:relative;margin:0 2px 12px}
-.sa-search input{width:100%;height:36px;box-sizing:border-box;padding:0 30px 0 34px;border:1px solid #ffffff1a;border-radius:9px;color:#eceaf4;background:#ffffff0b;font:inherit;font-size:12.5px;outline:0}
-.sa-search input::placeholder{color:#8fc4e3}
-.sa-search input:focus{border-color:#7dd3fc;background:#ffffff12}
-.sa-search>svg{position:absolute;left:11px;top:11px;color:#8fc4e3;pointer-events:none}
-.sa-search button{position:absolute;right:6px;top:6px;display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:6px;color:#a9d4ee;background:transparent;cursor:pointer}
-.sa-group-btn{display:flex;width:100%;align-items:center;gap:11px;min-height:40px;padding:6px 10px;border:0;border-radius:8px;color:#e0f2fe;background:transparent;font:inherit;font-size:13px;text-align:left;cursor:pointer;transition:background .2s,color .2s}
-.sa-group-btn:hover{background:#143049;color:#fff}
+.sa-search input{width:100%;height:36px;box-sizing:border-box;padding:0 30px 0 34px;border:1px solid #ffffff1a;border-radius:9px;color:#efefef;background:#ffffff0b;font:inherit;font-size:12.5px;outline:0}
+.sa-search input::placeholder{color:#b9b9b9}
+.sa-search input:focus{border-color:#bdbdbd;background:#ffffff12}
+.sa-search>svg{position:absolute;left:11px;top:11px;color:#b9b9b9;pointer-events:none}
+.sa-search button{position:absolute;right:6px;top:6px;display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:6px;color:#cccccc;background:transparent;cursor:pointer}
+.sa-group-btn{display:flex;width:100%;align-items:center;gap:11px;min-height:40px;padding:6px 10px;border:0;border-radius:8px;color:#f1f1f1;background:transparent;font:inherit;font-size:13px;text-align:left;cursor:pointer;transition:background .2s,color .2s}
+.sa-group-btn:hover{background:#2f2f2f;color:#fff}
 .sa-group-btn[data-has-active="true"]{color:#fff}
 .sa-group-btn span{flex:1;min-width:0;line-height:1.25;overflow-wrap:anywhere}
 .sa-group-btn .sa-chevron{flex:none;opacity:.7;transition:transform .25s ease}
@@ -29,11 +30,11 @@ export const superAdminSidebarStyles = `
 .sa-sub[data-open="true"]{grid-template-rows:1fr}
 .sa-sub>div{min-height:0;overflow:hidden}
 .sa-sublist{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;margin:2px 0 6px 20px;padding-left:12px;border-left:1px solid #ffffff1a;min-width:0}
-.sa-sublink{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;border-radius:7px;color:#a9d4ee;font-size:12.5px;text-decoration:none;transition:background .2s,color .2s}
-.sa-sublink:hover{color:#fff;background:#143049}
-.sa-sublink.active{color:#fff;font-weight:600;background:#0369a1}
+.sa-sublink{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;border-radius:7px;color:#cccccc;font-size:12.5px;text-decoration:none;transition:background .2s,color .2s}
+.sa-sublink:hover{color:#fff;background:#2f2f2f}
+.sa-sublink.active{color:#111;font-weight:600;background:#fff}
 .sa-sublink .label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sa-soon{flex:none;padding:1px 6px;border-radius:999px;color:#a9d4ee;background:#ffffff12;font-size:8.5px;font-weight:700;letter-spacing:.08em}
+.sa-soon{flex:none;padding:1px 6px;border-radius:999px;color:#cccccc;background:#ffffff12;font-size:8.5px;font-weight:700;letter-spacing:.08em}
 .sa-section-label{margin:18px 0 8px;padding:0 10px}
 /* .superadmin-nav-link sets a fixed height later in the cascade, so match its specificity */
 .superadmin-nav-link.sa-flat{height:auto;min-height:40px;padding-block:7px;align-items:center}
@@ -44,7 +45,7 @@ export const superAdminSidebarStyles = `
 .superadmin-sidebar{gap:14px}
 .superadmin-sidebar .sa-section-label{margin:16px 0 6px}
 @media (max-width:820px){.superadmin-topbar{gap:8px;padding:10px 0;flex-wrap:nowrap}.superadmin-topbar h2{max-width:48vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sa-crumb{display:none}.sa-theme-btn .mantine-Button-label,.sa-account-btn .mantine-Text-root{display:none}.sa-theme-btn{padding-inline:10px}.sa-theme-btn .mantine-Button-section{margin:0}.superadmin-topbar>.mantine-Group-root{flex-wrap:nowrap;align-items:center;min-width:0}.superadmin-topbar>.mantine-Group-root:first-child{flex:1 1 auto}}
-.sa-empty{padding:10px;color:#8fc4e3;font-size:12px}
+.sa-empty{padding:10px;color:#b9b9b9;font-size:12px}
 @media (prefers-reduced-motion:reduce){.sa-sub,.sa-group-btn .sa-chevron{transition:none}}
 `;
 
@@ -61,9 +62,9 @@ export default function SuperAdminSidebarNav({ onNavigate, onSignOut, signingOut
   }, [pathname]);
 
   const groups = useMemo(() => superNavGroups
-    .map((group) => ({ ...group, items: query ? group.items.filter((item) => `${item.label} ${group.label}`.toLowerCase().includes(query)) : group.items }))
+    .map((group) => ({ ...group, items: query ? group.items.filter((item) => fuzzyMatch(query, `${item.label} ${group.label}`)) : group.items }))
     .filter((group) => group.items.length), [query]);
-  const matches = (item) => !query || item.label.toLowerCase().includes(query);
+  const matches = (item) => !query || fuzzyMatch(query, item.label);
   const system = superSystemItems.filter(matches);
   const account = superAccountItems.filter(matches);
 

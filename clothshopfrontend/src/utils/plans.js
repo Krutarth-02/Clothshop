@@ -19,7 +19,6 @@ const SLUG_FEATURES = {
   "products-product-attributes": "advancedProducts",
   "products-product-variants": "advancedProducts",
   "products-product-collections": "advancedProducts",
-  "products-bulk-product-actions": "advancedProducts",
   "products-product-import-export": "advancedProducts",
   "inventory-stock-adjustments": "advancedInventory",
   "inventory-stock-history": "advancedInventory",
@@ -28,7 +27,7 @@ const SLUG_FEATURES = {
   "customers-customer-details": "customerManagement",
   "customers-customer-addresses": "customerManagement",
   "customers-customer-purchase-history": "customerManagement",
-  "customers-customer-feedback": "customerManagement",
+  "support-customer-feedback": "customerManagement",
   "delivery-delivery-requests": "basicDelivery",
   "delivery-pickup-management": "basicDelivery",
   "delivery-shipment-tracking": "basicDelivery",
@@ -46,7 +45,7 @@ const SLUG_FEATURES = {
 // Which feature (if any) a path needs. Billing, help, account and the dashboard are never feature-locked.
 export function featureForPath(pathname) {
   const path = String(pathname || "").split("?")[0].replace(/\/+$/, "");
-  if (path.startsWith("/admin/m/")) return SLUG_FEATURES[path.slice("/admin/m/".length)] || null;
+  if (/^\/admin\/[^/]+$/.test(path) && SLUG_FEATURES[path.slice("/admin/".length)]) return SLUG_FEATURES[path.slice("/admin/".length)];
   if (path === "/admin/customers" || path === "/admin/reviews") return "customerManagement";
   if (path === "/admin/delivery/boys") return "ownDelivery";
   if (path === "/admin/delivery" || path.startsWith("/admin/delivery/")) return "basicDelivery";
@@ -56,7 +55,7 @@ export function featureForPath(pathname) {
 // When a Free plan has expired the store is locked: only these places stay open so the admin can renew.
 export function allowedWhenLocked(pathname) {
   const path = String(pathname || "").split("?")[0].replace(/\/+$/, "") || "/admin";
-  return path === "/admin" || path.startsWith("/admin/m/billing-") || path.startsWith("/admin/m/help-") || path.startsWith("/admin/account") || path === "/admin/notifications";
+  return path === "/admin" || path.startsWith("/admin/billing-") || path.startsWith("/admin/help-") || path.startsWith("/admin/account") || path === "/admin/notifications";
 }
 
 // null when the page is open to this store, otherwise why it is locked.

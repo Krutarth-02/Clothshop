@@ -4,7 +4,7 @@ import { AlertTriangle, Boxes, Download, Layers, PackageX, Palette, Upload, Ware
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
 import { productOptions } from "../../../components/product/productOptions";
-import { useCreateWorkspaceProductMutation, useDeleteWorkspaceProductMutation, useUpdateWorkspaceProductMutation } from "../../../redux/auth/adminApi";
+import { useCreateWorkspaceProductMutation, useUpdateWorkspaceProductMutation } from "../../../redux/auth/adminApi";
 import { dateText, downloadCsv, money, productStock, useWorkspaceData } from "./helpers";
 import { DataTable, Empty, ModuleBoundary, ModuleHeader, Panel, PartialNote, StatGrid, StatusBadge } from "./ui";
 
@@ -137,47 +137,6 @@ export function InventoryReports({ workspace }) {
     <PartialNote shown={data.products.length} total={data.productsTotal} noun="products" />
     <StatGrid stats={[{ label: "Units in stock", value: units.toLocaleString(), tone: "blue", icon: Warehouse }, { label: "Stock value", value: money(value), note: "Price × units", tone: "sage", icon: Boxes }, { label: "Low stock", value: low, note: "5 units or fewer", tone: "peach", icon: AlertTriangle }, { label: "Out of stock", value: out, tone: "rose", icon: PackageX }]} />
     <DataTable exportName="inventory-report" searchPlaceholder="Search products" rows={data.products} columns={[...productColumns, { key: "value", label: "Stock value", value: (p) => productStock(p) * (Number(p.price) || 0), sortable: true, render: (p) => money(productStock(p) * (Number(p.price) || 0)) }]} />
-  </ModuleBoundary>;
-}
-
-export function BulkProductActions({ workspace }) {
-  const data = useWorkspaceData(workspace, ["products"]);
-  const [selected, setSelected] = useState(new Set());
-  const [stock, setStock] = useState(10);
-  const [percent, setPercent] = useState(10);
-  const [category, setCategory] = useState(null);
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [update] = useUpdateWorkspaceProductMutation();
-  const [remove] = useDeleteWorkspaceProductMutation();
-  const categories = [...new Set(data.products.map(categoryOf))];
-  const chosen = data.products.filter((product) => selected.has(product._id));
-  const select = (ids, on) => setSelected((previous) => { const next = new Set(previous); ids.forEach((id) => (on ? next.add(id) : next.delete(id))); return next; });
-  const run = async (label, task) => {
-    if (!chosen.length) return;
-    setBusy(true); let ok = 0; const failed = [];
-    for (const product of chosen) { try { await task(product); ok += 1; } catch (error) { failed.push(`${product.name}: ${error?.data?.message || "failed"}`); } }
-    setBusy(false); setSelected(new Set()); setConfirm(false);
-    if (ok) toast.success(`${label}: ${ok} product${ok === 1 ? "" : "s"} updated.`);
-    if (failed.length) toast.error(`${failed.length} failed. ${failed[0]}`);
-  };
-  const base = { workspaceId: workspace._id };
-  return <ModuleBoundary data={data}>
-    <ModuleHeader eyebrow="Product Management" title="Bulk Product Actions" subtitle="Select products, then update them all at once." />
-    <Panel title={`${selected.size} selected`} subtitle="Each action applies to every selected product.">
-      <Group align="flex-end" gap="lg" wrap="wrap">
-        <Group align="flex-end" gap={6}><NumberInput label="Set stock to" value={stock} onChange={setStock} min={0} w={110} allowDecimal={false} /><Button variant="light" disabled={!selected.size || busy} loading={busy} onClick={() => run("Stock set", (p) => update({ ...base, productId: p._id, stock: Number(stock) || 0 }).unwrap())}>Apply</Button></Group>
-        <Group align="flex-end" gap={6}><NumberInput label="Change price by %" value={percent} onChange={setPercent} min={-90} max={500} w={140} allowDecimal={false} /><Button variant="light" disabled={!selected.size || busy} onClick={() => run("Price changed", (p) => update({ ...base, productId: p._id, price: Math.max(1, Math.round((Number(p.price) || 0) * (1 + (Number(percent) || 0) / 100) * 100) / 100) }).unwrap())}>Apply</Button></Group>
-        <Group align="flex-end" gap={6}><Select label="Move to category" data={categories} value={category} onChange={setCategory} placeholder="Choose" w={170} searchable /><Button variant="light" disabled={!selected.size || !category || busy} onClick={() => run("Category changed", (p) => update({ ...base, productId: p._id, category }).unwrap())}>Apply</Button></Group>
-        <Button color="red" variant="light" disabled={!selected.size || busy} onClick={() => setConfirm(true)}>Deactivate selected</Button>
-      </Group>
-    </Panel>
-    <PartialNote shown={data.products.length} total={data.productsTotal} noun="products" />
-    <DataTable columns={productColumns} rows={data.products} searchPlaceholder="Search products" selectable selected={selected} onSelect={select} minWidth={640} />
-    <Modal opened={confirm} onClose={() => setConfirm(false)} title="Deactivate products?" centered radius="lg">
-      <Stack><Text size="sm">{chosen.length} product{chosen.length === 1 ? "" : "s"} will be hidden from the store. Only a platform super admin can reactivate them.</Text>
-        <Group justify="flex-end"><Button variant="default" onClick={() => setConfirm(false)}>Cancel</Button><Button color="red" loading={busy} onClick={() => run("Deactivated", (p) => remove({ ...base, productId: p._id }).unwrap())}>Deactivate</Button></Group></Stack>
-    </Modal>
   </ModuleBoundary>;
 }
 
